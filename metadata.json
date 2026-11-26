@@ -1,0 +1,6 @@
+{
+  "name": "Infinite Flow Research Center",
+  "description": "GitHub-compatible game development research library, prioritized engineering roadmap tracker, and 16-byte spatial matrix lab for Infinite Flow worlds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
