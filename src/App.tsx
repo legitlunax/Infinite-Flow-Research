@@ -19,6 +19,7 @@ import {
 import { MATRIX_REALM_PRESETS } from './utils/spatialMatrix';
 import { TopBar } from './components/TopBar';
 import { LibraryView } from './components/LibraryView';
+import { ResearchInsightsView } from './components/ResearchInsightsView';
 import { RoadmapView } from './components/RoadmapView';
 import { MatrixLabView } from './components/MatrixLabView';
 import { RealmsKitsView } from './components/RealmsKitsView';
@@ -325,6 +326,14 @@ export default function App() {
           onSaveDocContent={handleSaveDocContent}
           onCreateAdrDoc={handleCreateAdrDoc}
           onOpenGitHubSync={() => setIsGitHubModalOpen(true)}
+        />
+      )}
+
+      {activeSection === 'insights' && (
+        <ResearchInsightsView
+          docs={activeDocs}
+          darkMode={darkMode}
+          onOpenDoc={(docId) => handleSelectDoc(docId)}
         />
       )}
 

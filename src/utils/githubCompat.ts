@@ -90,13 +90,23 @@ export function resolveSourceRefToDoc(
   sourceRef: string,
   docs: { id: string; githubFilename: string }[],
 ): { docId: string; sectionHint?: string } | null {
-  const match = /\b(0[0-9]|1[0-9])\b(?:\s*§\s*(\d+))?/.exec(sourceRef);
+  const match = /\b(\d{2})\b(?:\s*§\s*(\d+))?/.exec(sourceRef);
   if (!match) return null;
   const prefix = match[1];
   const sectionNum = match[2];
   const doc = docs.find((d) => d.githubFilename.startsWith(`${prefix}_`));
   if (!doc) return null;
   return { docId: doc.id, sectionHint: sectionNum };
+}
+
+export type LibraryScope = 'essential' | 'all';
+
+export function filterLibraryDocs<T extends Pick<ResearchDocMeta, 'essential' | 'origin'>>(
+  docs: T[],
+  scope: LibraryScope,
+): T[] {
+  if (scope === 'all') return docs;
+  return docs.filter((doc) => Boolean(doc.essential) || doc.origin !== 'bundled');
 }
 
 export function generateAdrMarkdown(params: {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildGitHubNewFileUrl,
+  filterLibraryDocs,
   generateAdrMarkdown,
   generateRoadmapGitHubMarkdown,
   parseGitHubRepoInput,
@@ -103,6 +104,50 @@ test('resolveSourceRefToDoc maps synthesis citations across 00-11 documents and 
     docId: '19-loot-bloodlines-buildcraft',
     sectionHint: '2',
   });
+  assert.deepEqual(resolveSourceRefToDoc('20 §1', BUNDLED_RESEARCH_DOCS), {
+    docId: '20-erosion-rivers-tectonics',
+    sectionHint: '1',
+  });
+  assert.deepEqual(resolveSourceRefToDoc('21 §1', BUNDLED_RESEARCH_DOCS), {
+    docId: '21-advanced-building-generation',
+    sectionHint: '1',
+  });
+  assert.deepEqual(resolveSourceRefToDoc('22 §2', BUNDLED_RESEARCH_DOCS), {
+    docId: '22-engineering-best-practices',
+    sectionHint: '2',
+  });
+  assert.deepEqual(resolveSourceRefToDoc('23 §3', BUNDLED_RESEARCH_DOCS), {
+    docId: '23-xianxia-infinite-flow',
+    sectionHint: '3',
+  });
+  assert.deepEqual(resolveSourceRefToDoc('24 §6', BUNDLED_RESEARCH_DOCS), {
+    docId: '24-exploration-hunt-design',
+    sectionHint: '6',
+  });
+  assert.deepEqual(resolveSourceRefToDoc('25 §2', BUNDLED_RESEARCH_DOCS), {
+    docId: '25-nocturnal-gameplay-loop',
+    sectionHint: '2',
+  });
+  assert.deepEqual(resolveSourceRefToDoc('26 §2', BUNDLED_RESEARCH_DOCS), {
+    docId: '26-biome-lighting-sightlines',
+    sectionHint: '2',
+  });
+  assert.deepEqual(resolveSourceRefToDoc('27 §1', BUNDLED_RESEARCH_DOCS), {
+    docId: '27-solo-dev-playbook',
+    sectionHint: '1',
+  });
+  assert.deepEqual(resolveSourceRefToDoc('28 §3', BUNDLED_RESEARCH_DOCS), {
+    docId: '28-first-person-god-of-war',
+    sectionHint: '3',
+  });
+  assert.deepEqual(resolveSourceRefToDoc('29 §2', BUNDLED_RESEARCH_DOCS), {
+    docId: '29-timeline-ai-todo',
+    sectionHint: '2',
+  });
+  assert.deepEqual(resolveSourceRefToDoc('30 §1', BUNDLED_RESEARCH_DOCS), {
+    docId: '30-research-crux',
+    sectionHint: '1',
+  });
 
   const trellis = ASSET_PIPELINE_MANIFEST.filter((p) => p.tool === 'TRELLIS.2').reduce((s, p) => s + p.modelCount, 0);
   const tripo = ASSET_PIPELINE_MANIFEST.filter((p) => p.tool === 'Tripo3D').reduce((s, p) => s + p.modelCount, 0);
@@ -146,4 +191,29 @@ test('generateAdrMarkdown and generateRoadmapGitHubMarkdown output clean GitHub 
     { 'rm-01': 'done' },
   );
   assert.ok(checklist.includes('- [x] **[P0 · Effort L]** Enforce server authority'));
+});
+
+test('filterLibraryDocs scopes bundled docs to Essential core while keeping local/GitHub docs visible', () => {
+  const sampleDocs = [
+    ...BUNDLED_RESEARCH_DOCS,
+    {
+      id: 'local-adr-1',
+      githubFilename: 'Docs/ADRs/0001-custom.md',
+      sourceUrl: 'local://0001',
+      title: 'Local ADR',
+      shortTitle: 'Local ADR',
+      category: 'Local ADRs',
+      summary: 'User note',
+      origin: 'local' as const,
+    },
+  ];
+
+  const essentialOnly = filterLibraryDocs(sampleDocs, 'essential');
+  const allDocs = filterLibraryDocs(sampleDocs, 'all');
+
+  assert.equal(BUNDLED_RESEARCH_DOCS[0].id, '30-research-crux');
+  assert.equal(essentialOnly.filter((d) => d.origin === 'bundled').length, 8);
+  assert.equal(essentialOnly.some((d) => d.id === 'local-adr-1'), true);
+  assert.equal(essentialOnly.some((d) => d.id === '02-mmorpg'), false);
+  assert.equal(allDocs.length, sampleDocs.length);
 });

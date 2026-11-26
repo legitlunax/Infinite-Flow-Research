@@ -9,6 +9,7 @@ interface TopBarProps {
 
 const NAV_ITEMS: { id: NavSection; label: string }[] = [
   { id: 'library', label: 'Library' },
+  { id: 'insights', label: 'Insights' },
   { id: 'roadmap', label: 'Roadmap' },
   { id: 'matrix', label: 'Matrix Lab' },
   { id: 'realms', label: 'Realms & Kits' },

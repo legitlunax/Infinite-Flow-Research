@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, Dices, Download, RotateCcw } from 'lucide-react';
+import { Check, Copy, Dices, Download, Grid3x3, RotateCcw, Trees } from 'lucide-react';
 import {
   BIOME_NAMES,
+  CAMP_SCALE_DEFINITIONS,
+  CAMP_SCALE_LIST,
   ERA_NAMES,
   FACING_LABELS,
   FACTION_NAMES,
@@ -12,6 +14,8 @@ import {
   MATRIX_REALM_PRESETS,
   MATRIX_SEA_LEVEL,
   StratumFlags,
+  TRIBE_DEFINITIONS,
+  TRIBE_LIST,
   ZONE_NAMES,
   ZoneCode,
   buildWorldConfigJson,
@@ -19,13 +23,28 @@ import {
   formatStratumFlags,
   generateRealmQuestSites,
   generateWorldMatrix,
+  getDefaultCampLayoutForPreset,
+  getTribeFromFactionCode,
   resolveCellObjects,
   unpackStyle,
   unpackSubCell,
+  type CampScaleTier,
+  type MatrixCampLayout,
+  type MatrixCampSlotId,
   type MatrixViewLayer,
   type RealmQuestSite,
   type SurfaceCell,
+  type TribeId,
 } from '../utils/spatialMatrix';
+import {
+  createDefaultBiomeModifierMap,
+  evaluateBiomeGameplayImpact,
+  getBiomeTerrainById,
+  type BiomeEnvironmentalModifiers,
+  type BiomeTerrainDefinition,
+  type BiomeTerrainId,
+} from '../utils/biomeModifiers';
+import { MatrixBiomesSection } from './MatrixBiomesSection';
 
 interface MatrixLabViewProps {
   presetId: string;
@@ -37,21 +56,26 @@ interface MatrixLabViewProps {
 const LAYER_OPTIONS: { id: MatrixViewLayer; label: string }[] = [
   { id: 'all', label: 'All Strata' },
   { id: 'surface', label: 'Surface' },
-  { id: 'underwater', label: 'Underwater' },
+  { id: 'underwater', label: 'Basins / Water' },
   { id: 'underground', label: 'Underground' },
   { id: 'foliage', label: 'Foliage Mask' },
 ];
 
 const QUICK_POINTS: { label: string; x: number; z: number }[] = [
-  { label: 'Dry City Lot (4,5)', x: 4, z: 5 },
-  { label: 'River Bridge (12,8)', x: 12, z: 8 },
-  { label: 'Sunken City (17,16)', x: 17, z: 16 },
-  { label: 'Cave Entry (7,15)', x: 7, z: 15 },
-  { label: 'Layer 0 Boss (9,17)', x: 9, z: 17 },
+  { label: 'West Camp (5,5)', x: 5, z: 5 },
+  { label: 'NE Camp (19,4)', x: 19, z: 4 },
+  { label: 'SE Camp (18,17)', x: 18, z: 17 },
+  { label: 'Log Crossing (12,9)', x: 12, z: 9 },
+  { label: 'Cave Boss (9,17)', x: 9, z: 17 },
 ];
 
-function getCellVisual(cell: SurfaceCell, layer: MatrixViewLayer): {
+function getCellVisual(
+  cell: SurfaceCell,
+  layer: MatrixViewLayer,
+  activeBiome: BiomeTerrainDefinition,
+): {
   bgClass: string;
+  customBg?: string;
   symbol: string;
   dimmed: boolean;
 } {
@@ -98,16 +122,41 @@ function getCellVisual(cell: SurfaceCell, layer: MatrixViewLayer): {
   if (hasEntrance) {
     return { bgClass: 'bg-purple-700 dark:bg-purple-600 text-white', symbol: 'E', dimmed };
   }
-  if (cell.zone === ZoneCode.CityLot) {
-    return isUnderwater
-      ? { bgClass: 'bg-teal-700 dark:bg-teal-600 text-white', symbol: 'S', dimmed }
-      : { bgClass: 'bg-slate-700 dark:bg-slate-500 text-white', symbol: 'L', dimmed };
+  if (cell.zone === ZoneCode.CampBossAltar) {
+    const tribe = getTribeFromFactionCode(unpackStyle(cell.biomeAndStyle).faction);
+    if (tribe.id === 'elven') {
+      return { bgClass: 'bg-teal-700 dark:bg-teal-600 text-white', symbol: 'V', dimmed };
+    }
+    if (tribe.id === 'demon') {
+      return { bgClass: 'bg-red-700 dark:bg-red-600 text-white', symbol: 'D', dimmed };
+    }
+    return { bgClass: 'bg-orange-600 dark:bg-orange-500 text-white', symbol: 'G', dimmed };
+  }
+  if (cell.zone === ZoneCode.CampShack) {
+    const tribe = getTribeFromFactionCode(unpackStyle(cell.biomeAndStyle).faction);
+    if (tribe.id === 'elven') {
+      return { bgClass: 'bg-teal-900 dark:bg-teal-800 text-teal-50', symbol: 'H', dimmed };
+    }
+    if (tribe.id === 'demon') {
+      return { bgClass: 'bg-rose-900 dark:bg-rose-800 text-rose-50', symbol: 'H', dimmed };
+    }
+    return { bgClass: 'bg-amber-800 dark:bg-amber-700 text-amber-50', symbol: 'H', dimmed };
+  }
+  if (cell.zone === ZoneCode.CampYard) {
+    return { bgClass: 'bg-stone-500/80 dark:bg-stone-700 text-stone-100', symbol: '·', dimmed };
   }
   if (cell.zone === ZoneCode.Road) {
     return { bgClass: 'bg-amber-200 dark:bg-amber-700/80 text-amber-950 dark:text-amber-100', symbol: '·', dimmed };
   }
   if (isUnderwater) {
-    return { bgClass: 'bg-sky-600 dark:bg-sky-700 text-sky-50', symbol: hasUnderground ? 'U' : '', dimmed };
+    const isCustomBasin = activeBiome.id !== 'water-lakes';
+    const isDeep = cell.waterLevel - cell.elevation >= 3.0;
+    return {
+      bgClass: isCustomBasin ? 'text-white' : 'bg-sky-600 dark:bg-sky-700 text-sky-50',
+      customBg: isCustomBasin ? (isDeep ? activeBiome.deepColorHex : activeBiome.surfaceColorHex) : undefined,
+      symbol: hasUnderground ? 'U' : isCustomBasin ? activeBiome.matrixSymbol : '',
+      dimmed,
+    };
   }
   if (hasUnderground) {
     return { bgClass: 'bg-purple-500/85 dark:bg-purple-500 text-white', symbol: 'U', dimmed };
@@ -132,12 +181,78 @@ export function MatrixLabView({
   onSelectPreset,
   onChangeSeed,
 }: MatrixLabViewProps) {
+  const [section, setSection] = useState<'grid' | 'biomes'>('grid');
   const [layer, setLayer] = useState<MatrixViewLayer>('all');
-  const [selectedCoord, setSelectedCoord] = useState<{ x: number; z: number }>({ x: 4, z: 5 });
+  const [selectedCoord, setSelectedCoord] = useState<{ x: number; z: number }>({ x: 5, z: 5 });
   const [seedInput, setSeedInput] = useState(String(worldSeed));
   const [seedError, setSeedError] = useState('');
   const [copiedJson, setCopiedJson] = useState(false);
   const [clearedSites, setClearedSites] = useState<Record<string, boolean>>({});
+  const [campLayout, setCampLayout] = useState<MatrixCampLayout>(() =>
+    getDefaultCampLayoutForPreset(presetId),
+  );
+  const [activeMatrixBiomeId, setActiveMatrixBiomeId] = useState<BiomeTerrainId>('water-lakes');
+  const [biomeModifierMap, setBiomeModifierMap] = useState<
+    Record<BiomeTerrainId, BiomeEnvironmentalModifiers>
+  >(() => createDefaultBiomeModifierMap());
+
+  const handleChangeCampSlot = (
+    slotId: MatrixCampSlotId,
+    patch: Partial<{ tribe: TribeId; scale: CampScaleTier }>,
+  ) => {
+    setCampLayout((prev) => ({
+      ...prev,
+      [slotId]: {
+        ...prev[slotId],
+        ...patch,
+      },
+    }));
+  };
+
+  const activeBiome = useMemo(
+    () => getBiomeTerrainById(activeMatrixBiomeId),
+    [activeMatrixBiomeId],
+  );
+  const activeBiomeMods = biomeModifierMap[activeBiome.id] ?? activeBiome.defaults;
+  const activeBiomeImpact = useMemo(
+    () => evaluateBiomeGameplayImpact(activeBiomeMods),
+    [activeBiomeMods],
+  );
+
+  const handleChangeBiomeModifiers = (
+    biomeId: BiomeTerrainId,
+    patch: Partial<BiomeEnvironmentalModifiers>,
+  ) => {
+    setBiomeModifierMap((prev) => ({
+      ...prev,
+      [biomeId]: {
+        ...prev[biomeId],
+        ...patch,
+      },
+    }));
+  };
+
+  const handleResetBiome = (biomeId: BiomeTerrainId) => {
+    const def = getBiomeTerrainById(biomeId);
+    setBiomeModifierMap((prev) => ({
+      ...prev,
+      [biomeId]: { ...def.defaults },
+    }));
+  };
+
+  const handleApplyBiomeToMatrix = (biomeId: BiomeTerrainId) => {
+    setActiveMatrixBiomeId(biomeId);
+    setSection('grid');
+    // Jump selection to an active submerged basin cell so the user immediately sees the applied terrain modifiers
+    const basinCell =
+      cells.find(
+        (c) =>
+          (c.stratum & StratumFlags.IsUnderwater) !== 0 &&
+          c.zone === ZoneCode.Wilderness &&
+          (c.stratum & StratumFlags.HasBridge) === 0,
+      ) ?? { x: 12, z: 12 };
+    setSelectedCoord({ x: basinCell.x, z: basinCell.z });
+  };
 
   const preset = useMemo(
     () => MATRIX_REALM_PRESETS.find((p) => p.id === presetId) ?? MATRIX_REALM_PRESETS[0],
@@ -147,10 +262,13 @@ export function MatrixLabView({
   // Keep text field synced when preset/external seed changes
   const activeSeedText = seedInput;
 
-  const cells = useMemo(() => generateWorldMatrix(worldSeed, preset), [worldSeed, preset]);
+  const cells = useMemo(
+    () => generateWorldMatrix(worldSeed, preset, campLayout),
+    [worldSeed, preset, campLayout],
+  );
   const questSites = useMemo(
-    () => generateRealmQuestSites(worldSeed, cells, preset),
-    [worldSeed, cells, preset],
+    () => generateRealmQuestSites(worldSeed, cells, preset, campLayout),
+    [worldSeed, cells, preset, campLayout],
   );
   const questSiteByCoord = useMemo(() => {
     const map = new Map<string, RealmQuestSite>();
@@ -184,25 +302,26 @@ export function MatrixLabView({
   );
 
   const summaryStats = useMemo(() => {
-    let dryLots = 0;
-    let sunkenLots = 0;
-    let bridges = 0;
+    let crookedHuts = 0;
+    let campBossAltars = 0;
+    let crossings = 0;
     let underground = 0;
     let foliageEligible = 0;
 
     for (const c of cells) {
-      const submerged = (c.stratum & StratumFlags.IsUnderwater) !== 0;
-      if (c.zone === ZoneCode.CityLot) {
-        if (submerged) sunkenLots++;
-        else dryLots++;
-      }
-      if ((c.stratum & StratumFlags.HasBridge) !== 0) bridges++;
+      if (c.zone === ZoneCode.CampShack) crookedHuts++;
+      if (c.zone === ZoneCode.CampBossAltar) campBossAltars++;
+      if ((c.stratum & StratumFlags.HasBridge) !== 0) crossings++;
       if ((c.stratum & StratumFlags.HasUnderground) !== 0) underground++;
       if (c.foliageMask > 0.5) foliageEligible++;
     }
 
-    return { dryLots, sunkenLots, bridges, underground, foliageEligible };
-  }, [cells]);
+    const totalCampMonsters = (['west', 'northeast', 'southeast'] as MatrixCampSlotId[]).reduce(
+      (sum, slot) => sum + CAMP_SCALE_DEFINITIONS[campLayout[slot].scale].monsterCount,
+      0,
+    );
+    return { crookedHuts, campBossAltars, totalCampMonsters, crossings, underground, foliageEligible };
+  }, [cells, campLayout]);
 
   const decodedStyle = useMemo(
     () => unpackStyle(selectedCell.biomeAndStyle),
@@ -218,12 +337,13 @@ export function MatrixLabView({
   const hexBytes = useMemo(() => cellHex.split(' '), [cellHex]);
 
   const resolvedObjects = useMemo(
-    () => resolveCellObjects(selectedCell, preset),
-    [selectedCell, preset],
+    () => resolveCellObjects(selectedCell, preset, campLayout),
+    [selectedCell, preset, campLayout],
   );
 
   const handlePresetChange = (nextId: string) => {
     onSelectPreset(nextId);
+    setCampLayout(getDefaultCampLayoutForPreset(nextId));
     const nextPreset = MATRIX_REALM_PRESETS.find((p) => p.id === nextId);
     if (nextPreset) {
       onChangeSeed(nextPreset.defaultSeed);
@@ -260,12 +380,27 @@ export function MatrixLabView({
     setSeedInput(String(preset.defaultSeed));
     setSeedError('');
     setLayer('all');
-    setSelectedCoord({ x: 4, z: 5 });
+    setSelectedCoord({ x: 5, z: 5 });
+    setCampLayout(getDefaultCampLayoutForPreset(preset.id));
     setClearedSites({});
   };
 
+  const buildCurrentWorldConfig = () =>
+    buildWorldConfigJson(
+      worldSeed,
+      preset,
+      {
+        biomeId: activeBiome.id,
+        name: activeBiome.name,
+        biomeRegion: activeBiome.biomeRegion,
+        fogColorHex: activeBiome.fogColorHex,
+        modifiers: { ...activeBiomeMods },
+      },
+      campLayout,
+    );
+
   const handleCopyWorldConfig = async () => {
-    const json = buildWorldConfigJson(worldSeed, preset);
+    const json = buildCurrentWorldConfig();
     try {
       await navigator.clipboard.writeText(json);
       setCopiedJson(true);
@@ -276,12 +411,12 @@ export function MatrixLabView({
   };
 
   const handleDownloadWorldConfig = () => {
-    const json = buildWorldConfigJson(worldSeed, preset);
+    const json = buildCurrentWorldConfig();
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `WorldConfig_${preset.id}_${worldSeed}.json`;
+    a.download = `WorldConfig_${preset.id}_${activeBiome.id}_${worldSeed}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -299,11 +434,45 @@ export function MatrixLabView({
           </h1>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {/* Matrix Lab Section Switch */}
+          <div
+            role="group"
+            aria-label="Matrix Lab sections"
+            className="inline-flex items-center gap-1 p-1 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800"
+          >
+            <button
+              type="button"
+              aria-pressed={section === 'grid'}
+              onClick={() => setSection('grid')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                section === 'grid'
+                  ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-xs'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+              }`}
+            >
+              <Grid3x3 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Spatial Grid</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={section === 'biomes'}
+              onClick={() => setSection('biomes')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                section === 'biomes'
+                  ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-xs'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+              }`}
+            >
+              <Trees className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Biomes</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={handleCopyWorldConfig}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors whitespace-nowrap shrink-0"
           >
             {copiedJson ? (
               <>
@@ -320,7 +489,7 @@ export function MatrixLabView({
           <button
             type="button"
             onClick={handleDownloadWorldConfig}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Download WorldConfig JSON</span>
@@ -398,33 +567,52 @@ export function MatrixLabView({
           </form>
         </div>
 
-        {/* Stratum filter */}
-        <div>
-          <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
-            Stratum Layer Filter
+        {/* Stratum filter (applies to Spatial Grid view) */}
+        {section === 'grid' ? (
+          <div>
+            <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400 mb-1">
+              Stratum Layer Filter
+            </div>
+            <div
+              role="group"
+              aria-label="Stratum layer filter"
+              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800"
+            >
+              {LAYER_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={layer === opt.id}
+                  onClick={() => setLayer(opt.id)}
+                  className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    layer === opt.id
+                      ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-xs'
+                      : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div
-            role="group"
-            aria-label="Stratum layer filter"
-            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800"
-          >
-            {LAYER_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={layer === opt.id}
-                onClick={() => setLayer(opt.id)}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                  layer === opt.id
-                    ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-xs'
-                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+        ) : (
+          <div className="text-right self-end">
+            <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400">
+              Active Matrix Basin
+            </div>
+            <div className="mt-1 inline-flex items-center gap-2 text-xs font-semibold text-neutral-900 dark:text-white">
+              <span
+                className="w-2.5 h-2.5 rounded-[2px] shrink-0"
+                style={{ backgroundColor: activeBiome.surfaceColorHex }}
+                aria-hidden="true"
+              />
+              <span>{activeBiome.name}</span>
+              <span className="font-mono font-normal text-neutral-500 dark:text-neutral-400 tabular-nums">
+                · Fog {activeBiomeMods.fogCutoffMeters}m
+              </span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {seedError && (
@@ -433,6 +621,18 @@ export function MatrixLabView({
         </p>
       )}
 
+      {section === 'biomes' ? (
+        <MatrixBiomesSection
+          worldSeed={worldSeed}
+          activeMatrixBiomeId={activeMatrixBiomeId}
+          modifierMap={biomeModifierMap}
+          onChangeModifiers={handleChangeBiomeModifiers}
+          onResetBiome={handleResetBiome}
+          onApplyToMatrix={handleApplyBiomeToMatrix}
+          onRandomSeed={handleRandomSeed}
+        />
+      ) : (
+      <>
       {/* Main 2-column workspace: Grid + Inspector */}
       <div className="mt-6 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px] gap-8 items-start">
         {/* Left: Interactive 24x24 Matrix */}
@@ -440,10 +640,10 @@ export function MatrixLabView({
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-sm font-semibold text-neutral-950 dark:text-white">
-                {preset.label} — {preset.dryCityName} &amp; {preset.sunkenCityName}
+                {preset.label} — Tribal Camps (Goblin · Elven · Demon)
               </h2>
               <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums mt-0.5">
-                Dry Lots: {summaryStats.dryLots} · Sunken Lots: {summaryStats.sunkenLots} · Bridges: {summaryStats.bridges} · Layer 0 Cells: {summaryStats.underground} · Foliage Eligible: {summaryStats.foliageEligible}
+                Crooked Shelters: {summaryStats.crookedHuts} · Tribal Camps: {summaryStats.campBossAltars} ({summaryStats.totalCampMonsters} Warriors) · Log Crossings: {summaryStats.crossings} · Foliage Cells: {summaryStats.foliageEligible}
               </p>
             </div>
             <div className="text-xs font-mono text-neutral-500 dark:text-neutral-400 tabular-nums">
@@ -483,20 +683,22 @@ export function MatrixLabView({
             >
               {cells.map((cell) => {
                 const isSelected = cell.x === selectedCoord.x && cell.z === selectedCoord.z;
-                const { bgClass, symbol, dimmed } = getCellVisual(cell, layer);
+                const { bgClass, customBg, symbol, dimmed } = getCellVisual(cell, layer, activeBiome);
                 const questSite = questSiteByCoord.get(`${cell.x}-${cell.z}`);
                 const isCleared = questSite ? Boolean(clearedSites[questSite.id]) : false;
                 const zoneName = ZONE_NAMES[cell.zone];
-                const cellBg =
-                  questSite && !dimmed
-                    ? isCleared
-                      ? 'bg-emerald-700 text-white'
-                      : questSite.tier === 'Main Quest'
+                const useQuestBg = Boolean(questSite && !dimmed);
+                const cellBg = useQuestBg
+                  ? isCleared
+                    ? 'bg-emerald-700 text-white'
+                    : questSite!.tribeId === 'elven'
+                      ? 'bg-teal-700 text-white'
+                      : questSite!.tribeId === 'demon'
                         ? 'bg-red-700 text-white'
-                        : questSite.tier === 'Hidden Quest'
-                          ? 'bg-indigo-700 text-white'
-                          : 'bg-orange-600 text-white'
-                    : bgClass;
+                        : questSite!.tribeId === 'goblin'
+                          ? 'bg-orange-600 text-white'
+                          : 'bg-indigo-700 text-white'
+                  : bgClass;
                 const displaySymbol = questSite ? questSite.code : symbol;
                 return (
                   <button
@@ -505,6 +707,7 @@ export function MatrixLabView({
                     onClick={() => setSelectedCoord({ x: cell.x, z: cell.z })}
                     aria-label={`Cell (${cell.x}, ${cell.z}) ${questSite ? `${questSite.name}, ` : ''}${zoneName}, elevation ${cell.elevation.toFixed(1)}m`}
                     aria-pressed={isSelected}
+                    style={!useQuestBg && customBg ? { backgroundColor: customBg } : undefined}
                     className={`aspect-square rounded-[2px] flex items-center justify-center font-mono text-[9px] font-semibold leading-none transition-transform focus-visible:outline-2 focus-visible:outline-blue-600 ${cellBg} ${
                       dimmed ? 'opacity-20' : 'opacity-100'
                     } ${
@@ -523,56 +726,52 @@ export function MatrixLabView({
           {/* Crisp Legend */}
           <div className="mt-4 pt-3 border-t border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-600 dark:text-neutral-400">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[2px] bg-slate-700 inline-block" aria-hidden="true" />
-              Dry City Lot (L)
+              <span className="w-3 h-3 rounded-[2px] bg-orange-600 inline-block" aria-hidden="true" />
+              Goblin Camp (G) / Hut (H)
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-[2px] bg-teal-700 inline-block" aria-hidden="true" />
-              Sunken City (S)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[2px] bg-amber-600 inline-block" aria-hidden="true" />
-              River Bridge (B)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[2px] bg-amber-200 border border-amber-400 inline-block" aria-hidden="true" />
-              Road
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[2px] bg-sky-600 inline-block" aria-hidden="true" />
-              Underwater Basin
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[2px] bg-purple-700 inline-block" aria-hidden="true" />
-              Cave Entry (E) / Layer 0 (U)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[2px] bg-emerald-600/75 inline-block" aria-hidden="true" />
-              Wilderness
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-[2px] bg-orange-600 inline-block" aria-hidden="true" />
-              Branch Camp (O/G)
+              Elven Camp (V) / Bower (H)
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-[2px] bg-red-700 inline-block" aria-hidden="true" />
-              Main Boss Cave (W)
+              Demon Camp (D) / Shelter (H)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-[2px] bg-stone-500 inline-block" aria-hidden="true" />
+              Camp Yard
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-[2px] bg-amber-600 inline-block" aria-hidden="true" />
+              Log Crossing (B)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-[2px] bg-amber-200 border border-amber-400 inline-block" aria-hidden="true" />
+              Game Trail
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="w-3 h-3 rounded-[2px] inline-block"
+                style={{ backgroundColor: activeBiome.surfaceColorHex }}
+                aria-hidden="true"
+              />
+              {activeBiome.name} Basin {activeBiome.id !== 'water-lakes' ? `(${activeBiome.matrixSymbol})` : ''}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3 h-3 rounded-[2px] bg-indigo-700 inline-block" aria-hidden="true" />
-              Hidden Shrine (H)
+              Boss Alcove Cave (W)
             </span>
           </div>
 
-          {/* Main God Mission Graph & Faction Camps */}
+          {/* Interactive Tribes & Camp Scale/Complexity Configurator */}
           <div className="mt-5 pt-4 border-t border-neutral-200 dark:border-neutral-800">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <h3 className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-                  Main God Mission Graph &amp; Stamped Faction Camps
+                  Tribal Camps — Goblin, Elven &amp; Demon Tribes (Small·Simple to Big·Complex)
                 </h3>
                 <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Click any camp to inspect its Jigsaw modules, or toggle clearance to preview dynamic world-state reactivity.
+                  Switch any camp&apos;s tribe or scale tier to resize crooked shelters (4, 8, or 12 huts), roster counts, and Unity WorldConfig live.
                 </p>
               </div>
               <div className="text-xs font-mono text-neutral-700 dark:text-neutral-300 tabular-nums">
@@ -584,6 +783,7 @@ export function MatrixLabView({
               {questSites.map((site) => {
                 const isSelected = selectedCoord.x === site.x && selectedCoord.z === site.z;
                 const isCleared = Boolean(clearedSites[site.id]);
+                const slotId = site.slotId;
                 return (
                   <div
                     key={site.id}
@@ -608,7 +808,7 @@ export function MatrixLabView({
                           </span>
                         </div>
                         <div className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400 font-mono tabular-nums">
-                          {site.tier} · {site.plotGrade}-Rank · +{site.rewardPoints} Pts · ({site.x}, {site.z})
+                          {site.monsterCount} Warriors + Boss · {site.shackCount > 0 ? `${site.shackCount} Shelters · ` : ''}({site.x}, {site.z})
                         </div>
                       </button>
                       <button
@@ -624,7 +824,59 @@ export function MatrixLabView({
                         {isCleared ? 'Cleared' : 'Mark Cleared'}
                       </button>
                     </div>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+
+                    {slotId && (
+                      <div className="mt-2.5 grid grid-cols-2 gap-2">
+                        <div>
+                          <label
+                            htmlFor={`camp-tribe-${slotId}`}
+                            className="block text-[10px] font-medium text-neutral-500 dark:text-neutral-400 mb-0.5"
+                          >
+                            Tribe
+                          </label>
+                          <select
+                            id={`camp-tribe-${slotId}`}
+                            value={campLayout[slotId].tribe}
+                            onChange={(e) =>
+                              handleChangeCampSlot(slotId, { tribe: e.target.value as TribeId })
+                            }
+                            className="w-full px-2 py-1 text-[11px] rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
+                          >
+                            {TRIBE_LIST.map((tId) => (
+                              <option key={tId} value={tId}>
+                                {TRIBE_DEFINITIONS[tId].name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor={`camp-scale-${slotId}`}
+                            className="block text-[10px] font-medium text-neutral-500 dark:text-neutral-400 mb-0.5"
+                          >
+                            Size &amp; Complexity
+                          </label>
+                          <select
+                            id={`camp-scale-${slotId}`}
+                            value={campLayout[slotId].scale}
+                            onChange={(e) =>
+                              handleChangeCampSlot(slotId, {
+                                scale: e.target.value as CampScaleTier,
+                              })
+                            }
+                            className="w-full px-2 py-1 text-[11px] rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
+                          >
+                            {CAMP_SCALE_LIST.map((sId) => (
+                              <option key={sId} value={sId}>
+                                {CAMP_SCALE_DEFINITIONS[sId].label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    <p className="mt-2 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-400">
                       {isCleared ? `Reactivity Active: ${site.clearEffect}` : site.objective}
                     </p>
                   </div>
@@ -775,12 +1027,59 @@ export function MatrixLabView({
                 </p>
               </div>
             )}
+            {(selectedCell.stratum & StratumFlags.IsUnderwater) !== 0 && (
+              <div className="mt-3 pt-3 border-t border-neutral-200 dark:border-neutral-800">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                    Active Basin Terrain: {activeBiome.name}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSection('biomes')}
+                    className="text-[11px] font-medium text-blue-700 dark:text-blue-400 hover:underline whitespace-nowrap"
+                  >
+                    Tune in Biomes
+                  </button>
+                </div>
+                <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
+                  <div>
+                    <dt className="text-neutral-500 dark:text-neutral-400">Walk Speed</dt>
+                    <dd className="font-mono tabular-nums text-neutral-900 dark:text-neutral-100">
+                      {activeBiomeImpact.effectiveWalkSpeedMs.toFixed(2)} m/s ({activeBiomeMods.moveSpeedMultiplier.toFixed(2)}×)
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-neutral-500 dark:text-neutral-400">Alert Radius</dt>
+                    <dd className="font-mono tabular-nums text-neutral-900 dark:text-neutral-100">
+                      {activeBiomeImpact.alertSoundRadiusM} m (+{activeBiomeMods.audioRadiusDeltaM} m)
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-neutral-500 dark:text-neutral-400">Track Lifetime</dt>
+                    <dd className="font-mono tabular-nums text-neutral-900 dark:text-neutral-100">
+                      {activeBiomeImpact.footprintLifetimeSec} s · Fog {activeBiomeMods.fogCutoffMeters} m
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-neutral-500 dark:text-neutral-400">Hazard / Status</dt>
+                    <dd className="font-mono tabular-nums text-neutral-900 dark:text-neutral-100">
+                      {activeBiomeMods.hazardDps > 0 ? `${activeBiomeMods.hazardDps.toFixed(1)} HP/s` : 'Non-lethal'}
+                      {activeBiomeImpact.timeToStatusTriggerSec !== null
+                        ? ` · ${activeBiome.statusEffectName} ${activeBiomeImpact.timeToStatusTriggerSec}s`
+                        : ''}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            )}
             <p className="mt-3 text-[11px] text-neutral-500 dark:text-neutral-400 tabular-nums">
               Floor height {MATRIX_FLOOR_HEIGHT.toFixed(1)}m · Gravity scale {preset.gravityScale.toFixed(2)}× · Weathering: {preset.weatheringPreset}
             </p>
           </div>
         </aside>
       </div>
+      </>
+      )}
     </main>
   );
 }

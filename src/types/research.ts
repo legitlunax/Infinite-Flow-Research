@@ -1,4 +1,4 @@
-export type NavSection = 'library' | 'roadmap' | 'matrix' | 'realms';
+export type NavSection = 'library' | 'insights' | 'roadmap' | 'matrix' | 'realms';
 
 export type DocOrigin = 'bundled' | 'github' | 'local';
 
@@ -14,6 +14,8 @@ export interface ResearchDocMeta {
   summary: string;
   origin: DocOrigin;
   githubHtmlUrl?: string;
+  /** Marks high-signal core documents shown by default in Essential solo-dev view */
+  essential?: boolean;
 }
 
 export interface HeadingItem {

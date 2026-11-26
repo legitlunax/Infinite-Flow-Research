@@ -125,17 +125,19 @@ function renderInline(
             </code>
           );
         }
-        const safeHref = /^https?:\/\//i.test(token.href) ? token.href : '#';
+        const isHttp = /^https?:\/\//i.test(token.href);
+        const isHashAnchor = /^#[a-z0-9_-]+$/i.test(token.href);
+        const safeHref = isHttp || isHashAnchor ? token.href : '#';
         return (
           <a
             key={key}
             href={safeHref}
-            target={safeHref.startsWith('http') ? '_blank' : undefined}
-            rel={safeHref.startsWith('http') ? 'noopener noreferrer' : undefined}
+            target={isHttp ? '_blank' : undefined}
+            rel={isHttp ? 'noopener noreferrer' : undefined}
             className="inline-flex items-baseline gap-0.5 text-blue-700 dark:text-blue-400 underline decoration-blue-600/40 underline-offset-2 hover:decoration-blue-600 transition-colors break-words"
           >
             <span>{token.text}</span>
-            {safeHref.startsWith('http') && (
+            {isHttp && (
               <ExternalLink className="w-3 h-3 inline self-center opacity-70 shrink-0" aria-hidden="true" />
             )}
           </a>

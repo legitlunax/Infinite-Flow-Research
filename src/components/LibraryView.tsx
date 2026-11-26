@@ -15,7 +15,12 @@ import {
 } from 'lucide-react';
 import type { GitHubRepoConfig, LoadedDocument } from '../types/research';
 import { searchDocuments } from '../utils/markdownParser';
-import { buildGitHubNewFileUrl, generateAdrMarkdown } from '../utils/githubCompat';
+import {
+  buildGitHubNewFileUrl,
+  filterLibraryDocs,
+  generateAdrMarkdown,
+  type LibraryScope,
+} from '../utils/githubCompat';
 import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface LibraryViewProps {
@@ -44,6 +49,7 @@ export function LibraryView({
   onOpenGitHubSync,
 }: LibraryViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [libraryScope, setLibraryScope] = useState<LibraryScope>('essential');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [draftContent, setDraftContent] = useState('');
@@ -60,26 +66,36 @@ export function LibraryView({
     [docs, activeDocId],
   );
 
+  const essentialCount = useMemo(
+    () => filterLibraryDocs(docs, 'essential').length,
+    [docs],
+  );
+
+  const visibleDocs = useMemo(
+    () => filterLibraryDocs(docs, libraryScope),
+    [docs, libraryScope],
+  );
+
   const groupedDocs = useMemo(() => {
     const groups = new Map<string, LoadedDocument[]>();
-    for (const doc of docs) {
+    for (const doc of visibleDocs) {
       const list = groups.get(doc.category) ?? [];
       list.push(doc);
       groups.set(doc.category, list);
     }
     return Array.from(groups.entries());
-  }, [docs]);
+  }, [visibleDocs]);
 
   const searchHits = useMemo(
     () => searchDocuments(docs, searchQuery),
     [docs, searchQuery],
   );
 
-  const totalStats = useMemo(() => {
-    const lines = docs.reduce((acc, d) => acc + d.lineCount, 0);
-    const sources = docs.reduce((acc, d) => acc + d.sourceCount, 0);
-    return { count: docs.length, lines, sources };
-  }, [docs]);
+  const visibleStats = useMemo(() => {
+    const lines = visibleDocs.reduce((acc, d) => acc + d.lineCount, 0);
+    const sources = visibleDocs.reduce((acc, d) => acc + d.sourceCount, 0);
+    return { count: visibleDocs.length, lines, sources };
+  }, [visibleDocs]);
 
   const handleStartEdit = () => {
     if (!activeDoc) return;
@@ -141,6 +157,10 @@ export function LibraryView({
   };
 
   const handleDocPick = (docId: string, anchor?: string) => {
+    const picked = docs.find((d) => d.id === docId);
+    if (picked && !picked.essential && picked.origin === 'bundled' && libraryScope === 'essential') {
+      setLibraryScope('all');
+    }
     setIsEditing(false);
     setShowAdrComposer(false);
     setMobileDrawerOpen(false);
@@ -149,7 +169,7 @@ export function LibraryView({
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
-      {/* Search bar */}
+      {/* Search bar + Essential / Full Archive scope toggle */}
       <div className="p-4 border-b border-neutral-200 dark:border-neutral-800">
         <label htmlFor="library-search" className="sr-only">
           Search research library
@@ -178,11 +198,41 @@ export function LibraryView({
             </button>
           )}
         </div>
-        <div className="mt-2.5 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
+        <div
+          role="group"
+          aria-label="Library view scope"
+          className="mt-2.5 grid grid-cols-2 gap-1 p-1 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800"
+        >
+          <button
+            type="button"
+            onClick={() => setLibraryScope('essential')}
+            aria-pressed={libraryScope === 'essential'}
+            className={`px-2 py-1 text-xs font-medium rounded-md transition-colors tabular-nums whitespace-nowrap ${
+              libraryScope === 'essential'
+                ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-xs'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+            }`}
+          >
+            Essential ({essentialCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setLibraryScope('all')}
+            aria-pressed={libraryScope === 'all'}
+            className={`px-2 py-1 text-xs font-medium rounded-md transition-colors tabular-nums whitespace-nowrap ${
+              libraryScope === 'all'
+                ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-xs'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+            }`}
+          >
+            Full Archive ({docs.length})
+          </button>
+        </div>
+        <div className="mt-2 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
           <span>
-            {totalStats.count} docs · {totalStats.lines.toLocaleString()} lines
+            {visibleStats.count} {libraryScope === 'essential' ? 'core' : 'docs'} · {visibleStats.lines.toLocaleString()} lines
           </span>
-          <span>{totalStats.sources} sources</span>
+          <span>{visibleStats.sources} sources</span>
         </div>
       </div>
 
@@ -350,7 +400,7 @@ export function LibraryView({
             className="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200"
           >
             <Menu className="w-4 h-4" aria-hidden="true" />
-            <span>Documents ({docs.length})</span>
+            <span>Documents ({visibleDocs.length})</span>
           </button>
           <button
             type="button"
@@ -598,6 +648,12 @@ export function LibraryView({
                     <>
                       <span aria-hidden="true">·</span>
                       <span>{activeDoc.sourceCount} cited sources</span>
+                    </>
+                  )}
+                  {activeDoc.origin === 'bundled' && !activeDoc.essential && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-neutral-600 dark:text-neutral-300">Archived deep-dive</span>
                     </>
                   )}
                 </div>

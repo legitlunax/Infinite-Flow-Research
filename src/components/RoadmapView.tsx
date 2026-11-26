@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Download, Search } from 'lucide-react';
 import type {
   LoadedDocument,
@@ -11,6 +11,15 @@ import {
   generateRoadmapGitHubMarkdown,
   resolveSourceRefToDoc,
 } from '../utils/githubCompat';
+import {
+  FINISH_PLAN_STORAGE_KEY,
+  calculateFinishPlanProgress,
+  generateFinishPlanMarkdown,
+  getDefaultOwnedAssetIds,
+} from '../utils/finishPlan';
+import { FinishPlanSection } from './FinishPlanSection';
+import { GameReferencesSection } from './GameReferencesSection';
+import { GAME_REFERENCE_BOARDS } from '../utils/gameReferences';
 
 interface RoadmapViewProps {
   items: RoadmapItem[];
@@ -54,12 +63,79 @@ export function RoadmapView({
   onCycleStatus,
   onJumpToDoc,
 }: RoadmapViewProps) {
-  const [activeTab, setActiveTab] = useState<'tasks' | 'risks'>('tasks');
+  const [activeTab, setActiveTab] = useState<'finish-plan' | 'references' | 'tasks' | 'risks'>('finish-plan');
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | RoadmapPriority>('ALL');
   const [domainFilter, setDomainFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | RoadmapStatus>('ALL');
   const [query, setQuery] = useState('');
   const [copiedChecklist, setCopiedChecklist] = useState(false);
+
+  const [finishPlanState, setFinishPlanState] = useState<{
+    doneTaskIds: string[];
+    doneAssetIds: string[];
+  }>(() => {
+    try {
+      const raw = window.localStorage.getItem(FINISH_PLAN_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          doneTaskIds?: unknown;
+          doneAssetIds?: unknown;
+        };
+        return {
+          doneTaskIds: Array.isArray(parsed.doneTaskIds)
+            ? parsed.doneTaskIds.filter((id): id is string => typeof id === 'string')
+            : [],
+          doneAssetIds: Array.isArray(parsed.doneAssetIds)
+            ? parsed.doneAssetIds.filter((id): id is string => typeof id === 'string')
+            : [],
+        };
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return { doneTaskIds: [], doneAssetIds: getDefaultOwnedAssetIds() };
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FINISH_PLAN_STORAGE_KEY, JSON.stringify(finishPlanState));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [finishPlanState]);
+
+  const finishProgress = useMemo(
+    () => calculateFinishPlanProgress(finishPlanState.doneTaskIds, finishPlanState.doneAssetIds),
+    [finishPlanState.doneTaskIds, finishPlanState.doneAssetIds],
+  );
+
+  const handleToggleFinishTask = (taskId: string) => {
+    setFinishPlanState((prev) => {
+      const exists = prev.doneTaskIds.includes(taskId);
+      return {
+        ...prev,
+        doneTaskIds: exists
+          ? prev.doneTaskIds.filter((id) => id !== taskId)
+          : [...prev.doneTaskIds, taskId],
+      };
+    });
+  };
+
+  const handleToggleFinishAsset = (assetId: string) => {
+    setFinishPlanState((prev) => {
+      const exists = prev.doneAssetIds.includes(assetId);
+      return {
+        ...prev,
+        doneAssetIds: exists
+          ? prev.doneAssetIds.filter((id) => id !== assetId)
+          : [...prev.doneAssetIds, assetId],
+      };
+    });
+  };
+
+  const handleResetFinishPlan = () => {
+    setFinishPlanState({ doneTaskIds: [], doneAssetIds: getDefaultOwnedAssetIds() });
+  };
 
   const domains = useMemo(
     () => Array.from(new Set(items.map((item) => item.domain))),
@@ -94,8 +170,21 @@ export function RoadmapView({
     return { total: items.length, p0, done, inProgress };
   }, [items, statuses]);
 
+  const uniqueBenchmarkGamesCount = useMemo(() => {
+    const names = new Set<string>();
+    for (const board of GAME_REFERENCE_BOARDS) {
+      for (const game of board.benchmarkGames) {
+        names.add(game.title);
+      }
+    }
+    return names.size;
+  }, []);
+
   const handleCopyChecklist = async () => {
-    const md = generateRoadmapGitHubMarkdown(filteredItems, statuses);
+    const md =
+      activeTab === 'finish-plan' || activeTab === 'references'
+        ? generateFinishPlanMarkdown(finishPlanState.doneTaskIds, finishPlanState.doneAssetIds)
+        : generateRoadmapGitHubMarkdown(filteredItems, statuses);
     try {
       await navigator.clipboard.writeText(md);
       setCopiedChecklist(true);
@@ -106,12 +195,15 @@ export function RoadmapView({
   };
 
   const handleDownloadChecklist = () => {
-    const md = generateRoadmapGitHubMarkdown(items, statuses);
+    const isFinishPlan = activeTab === 'finish-plan' || activeTab === 'references';
+    const md = isFinishPlan
+      ? generateFinishPlanMarkdown(finishPlanState.doneTaskIds, finishPlanState.doneAssetIds)
+      : generateRoadmapGitHubMarkdown(items, statuses);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'GITHUB_ROADMAP_CHECKLIST.md';
+    a.download = isFinishPlan ? '14_DAY_FINISH_PLAN.md' : 'GITHUB_ROADMAP_CHECKLIST.md';
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -122,13 +214,25 @@ export function RoadmapView({
       <div className="flex flex-wrap items-end justify-between gap-4 pb-6 border-b border-neutral-200 dark:border-neutral-800">
         <div>
           <div className="text-xs font-mono text-neutral-500 dark:text-neutral-400">
-            00_ZendaUnity_Synthesis_and_Roadmap.md
+            {activeTab === 'finish-plan'
+              ? '31_14_Day_Finishable_Game_Plan.md'
+              : activeTab === 'references'
+                ? 'Visual Look-Dev · Unity 6 URP 17 Benchmarks'
+                : '00_ZendaUnity_Synthesis_and_Roadmap.md'}
           </div>
           <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-neutral-950 dark:text-white">
-            Prioritized Engineering Roadmap
+            {activeTab === 'finish-plan'
+              ? '14-Day Solo Finish Plan (v1.0)'
+              : activeTab === 'references'
+                ? 'Visual Look-Dev & Game References'
+                : 'Prioritized Engineering Roadmap'}
           </h1>
           <p className="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400 max-w-2xl">
-            Parsed directly from the synthesis document. Track P0–P3 milestones, jump to cited research sections, and export GitHub Issue checklists.
+            {activeTab === 'finish-plan'
+              ? 'The shortest obstacle-free path to a finished, playable Unity 6 game. Check off daily steps, grab 8 core assets, copy starter C# scripts, and ship v1.0.'
+              : activeTab === 'references'
+                ? 'Art-directed 16:9 visual targets matched to real benchmark games (with official Steam galleries) and exact Unity 6 URP recipes across Environment, Buildings, Monsters, and Hazard Biomes.'
+                : 'Parsed directly from the synthesis document. Track P0–P3 milestones, jump to cited research sections, and export GitHub Issue checklists.'}
           </p>
         </div>
 
@@ -141,12 +245,16 @@ export function RoadmapView({
             {copiedChecklist ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                <span>Copied GitHub Checklist</span>
+                <span>Copied Markdown</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Copy GitHub Checklist</span>
+                <span>
+                  {activeTab === 'finish-plan' || activeTab === 'references'
+                    ? 'Copy 14-Day Plan'
+                    : 'Copy GitHub Checklist'}
+                </span>
               </>
             )}
           </button>
@@ -156,38 +264,115 @@ export function RoadmapView({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Export Roadmap .md</span>
+            <span>
+              {activeTab === 'finish-plan' || activeTab === 'references'
+                ? 'Export 14-Day .md'
+                : 'Export Roadmap .md'}
+            </span>
           </button>
         </div>
       </div>
 
       {/* Compact single-row KPI strip (unboxed hairline dividers) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-neutral-200 dark:border-neutral-800 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200 dark:divide-neutral-800 bg-white dark:bg-[#0f1520]">
-        <div className="px-5 py-4">
-          <div className="text-xs text-neutral-500 dark:text-neutral-400">Total Engineering Tasks</div>
-          <div className="mt-1 text-2xl font-semibold text-neutral-950 dark:text-white tabular-nums">
-            {counts.total}
+      {activeTab === 'finish-plan' ? (
+        <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-neutral-200 dark:border-neutral-800 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200 dark:divide-neutral-800 bg-white dark:bg-[#0f1520]">
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Daily Steps Done</div>
+            <div className="mt-1 text-2xl font-semibold text-neutral-950 dark:text-white tabular-nums">
+              {finishProgress.tasksDone}{' '}
+              <span className="text-sm font-normal text-neutral-500 dark:text-neutral-400">
+                / {finishProgress.tasksTotal} ({finishProgress.taskPercent}%)
+              </span>
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">8-Item Asset Kit</div>
+            <div className="mt-1 text-2xl font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+              {finishProgress.assetsDone}{' '}
+              <span className="text-sm font-normal text-neutral-500 dark:text-neutral-400">
+                / {finishProgress.assetsTotal} ready
+              </span>
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Est. Time Remaining</div>
+            <div className="mt-1 text-2xl font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
+              {finishProgress.estimatedDaysLeft}{' '}
+              <span className="text-sm font-normal text-neutral-500 dark:text-neutral-400">
+                {finishProgress.estimatedDaysLeft === 1 ? 'day' : 'days'} (~{finishProgress.remainingHours}h)
+              </span>
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Current Focus</div>
+            <div className="mt-1 text-base font-semibold text-neutral-950 dark:text-white truncate">
+              {finishProgress.isComplete
+                ? 'Ship v1.0!'
+                : `${finishProgress.activePhase?.dayRange} · ${finishProgress.activePhase?.title}`}
+            </div>
           </div>
         </div>
-        <div className="px-5 py-4">
-          <div className="text-xs text-neutral-500 dark:text-neutral-400">P0 Critical Blockers</div>
-          <div className="mt-1 text-2xl font-semibold text-red-700 dark:text-red-400 tabular-nums">
-            {counts.p0}
+      ) : activeTab === 'references' ? (
+        <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-neutral-200 dark:border-neutral-800 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200 dark:divide-neutral-800 bg-white dark:bg-[#0f1520]">
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Look-Dev Boards</div>
+            <div className="mt-1 text-2xl font-semibold text-neutral-950 dark:text-white tabular-nums">
+              {GAME_REFERENCE_BOARDS.length}{' '}
+              <span className="text-sm font-normal text-neutral-500 dark:text-neutral-400">
+                16:9 targets
+              </span>
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Benchmark Games</div>
+            <div className="mt-1 text-2xl font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
+              {uniqueBenchmarkGamesCount}{' '}
+              <span className="text-sm font-normal text-neutral-500 dark:text-neutral-400">
+                Steam galleries
+              </span>
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Build Order Mapped</div>
+            <div className="mt-1 text-base font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+              Env → Buildings → Boss
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Target Pipeline</div>
+            <div className="mt-1 text-base font-semibold text-neutral-950 dark:text-white truncate">
+              Unity 6 URP 17
+            </div>
           </div>
         </div>
-        <div className="px-5 py-4">
-          <div className="text-xs text-neutral-500 dark:text-neutral-400">Completed / In Progress</div>
-          <div className="mt-1 text-2xl font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-            {counts.done} <span className="text-sm font-normal text-neutral-500 dark:text-neutral-400">/ {counts.inProgress} active</span>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-neutral-200 dark:border-neutral-800 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200 dark:divide-neutral-800 bg-white dark:bg-[#0f1520]">
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Total Engineering Tasks</div>
+            <div className="mt-1 text-2xl font-semibold text-neutral-950 dark:text-white tabular-nums">
+              {counts.total}
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">P0 Critical Blockers</div>
+            <div className="mt-1 text-2xl font-semibold text-red-700 dark:text-red-400 tabular-nums">
+              {counts.p0}
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Completed / In Progress</div>
+            <div className="mt-1 text-2xl font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+              {counts.done} <span className="text-sm font-normal text-neutral-500 dark:text-neutral-400">/ {counts.inProgress} active</span>
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Tracked Project Risks</div>
+            <div className="mt-1 text-2xl font-semibold text-neutral-950 dark:text-white tabular-nums">
+              {risks.length}
+            </div>
           </div>
         </div>
-        <div className="px-5 py-4">
-          <div className="text-xs text-neutral-500 dark:text-neutral-400">Tracked Project Risks</div>
-          <div className="mt-1 text-2xl font-semibold text-neutral-950 dark:text-white tabular-nums">
-            {risks.length}
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* View switcher + filters */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
@@ -199,6 +384,32 @@ export function RoadmapView({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'finish-plan'}
+            onClick={() => setActiveTab('finish-plan')}
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              activeTab === 'finish-plan'
+                ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-xs'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+            }`}
+          >
+            14-Day Finish Plan ({finishProgress.tasksDone}/{finishProgress.tasksTotal})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'references'}
+            onClick={() => setActiveTab('references')}
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              activeTab === 'references'
+                ? 'bg-white dark:bg-neutral-800 text-neutral-950 dark:text-white shadow-xs'
+                : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+            }`}
+          >
+            Game References ({GAME_REFERENCE_BOARDS.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'tasks'}
             onClick={() => setActiveTab('tasks')}
             className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
@@ -207,7 +418,7 @@ export function RoadmapView({
                 : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
             }`}
           >
-            Engineering Tasks ({items.length})
+            Full AAA Tasks ({items.length})
           </button>
           <button
             type="button"
@@ -294,8 +505,19 @@ export function RoadmapView({
         )}
       </div>
 
-      {/* Main data table */}
-      {activeTab === 'tasks' ? (
+      {/* Main content */}
+      {activeTab === 'finish-plan' ? (
+        <FinishPlanSection
+          doneTaskIds={finishPlanState.doneTaskIds}
+          doneAssetIds={finishPlanState.doneAssetIds}
+          onToggleTask={handleToggleFinishTask}
+          onToggleAsset={handleToggleFinishAsset}
+          onResetProgress={handleResetFinishPlan}
+          onJumpToDoc={onJumpToDoc}
+        />
+      ) : activeTab === 'references' ? (
+        <GameReferencesSection onJumpToDoc={onJumpToDoc} />
+      ) : activeTab === 'tasks' ? (
         <div className="mt-5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#0f1520] overflow-x-auto">
           {filteredItems.length === 0 ? (
             <div className="py-12 px-6 text-center text-sm text-neutral-500 dark:text-neutral-400">

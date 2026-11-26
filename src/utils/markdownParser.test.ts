@@ -63,7 +63,7 @@ test('parseInlineTokens parses links, bold, and code safely', () => {
   assert.equal(tokens.some((t) => t.type === 'link' && t.href === 'README.md'), true);
 });
 
-test('extractRoadmapFromMarkdown parses synthesis roadmap (P0-P3) and 22 project risks', () => {
+test('extractRoadmapFromMarkdown parses synthesis roadmap (P0-P3) and 29 project risks', () => {
   const synthesisPath = path.resolve(
     process.cwd(),
     'public/assets/aistudio/00_ZendaUnity_Synthesis_and_Roadmap_01f09137.md',
@@ -71,17 +71,17 @@ test('extractRoadmapFromMarkdown parses synthesis roadmap (P0-P3) and 22 project
   const content = fs.readFileSync(synthesisPath, 'utf8');
   const { items, risks } = extractRoadmapFromMarkdown(content);
 
-  assert.ok(items.length >= 84, `Expected at least 84 roadmap items, got ${items.length}`);
-  assert.equal(risks.length, 22, `Expected 22 project risks, got ${risks.length}`);
+  assert.ok(items.length >= 112, `Expected at least 112 roadmap items, got ${items.length}`);
+  assert.equal(risks.length, 29, `Expected 29 project risks, got ${risks.length}`);
   assert.equal(items[0].priority, 'P0');
   assert.ok(items.some((item) => item.priority === 'P1'));
   assert.ok(items.some((item) => item.priority === 'P2'));
   assert.ok(items.some((item) => item.priority === 'P3'));
   assert.equal(risks[0].rank, 1);
   assert.ok(risks[0].risk.includes('NGO 2.14.0'));
-  assert.equal(risks[21].rank, 22);
+  assert.equal(risks[28].rank, 29);
 
-  // Verify new research guides 07-19 parse cleanly with expected source counts
+  // Verify new research guides 07-26 parse cleanly with expected source counts
   const expectedDocs: [string, number][] = [
     ['07_InfiniteFlow_Progression_and_Extraction_Design.md', 16],
     ['08_Procedural_WorldGen_PCG_and_Modular_Kits.md', 16],
@@ -96,6 +96,17 @@ test('extractRoadmapFromMarkdown parses synthesis roadmap (P0-P3) and 22 project
     ['17_Performance_Optimization_Infinite_World_Generation.md', 12],
     ['18_Dynamic_Biomes_Weather_Lighting_and_Procedural_Foliage.md', 12],
     ['19_Procedural_Loot_Itemization_Bloodlines_and_Buildcrafting.md', 10],
+    ['20_Advanced_WorldGen_Hydraulic_Erosion_Rivers_and_Tectonics.md', 10],
+    ['21_Advanced_Building_Generation_Roofing_Facades_and_Destruction.md', 10],
+    ['22_Engineering_Best_Practices_PCG_Architecture_Testing_and_LiveOps.md', 10],
+    ['23_Xianxia_Infinite_Flow_Cultivation_Realms_Sects_and_Tribulations.md', 10],
+    ['24_Exploration_Hunt_LowVisibility_Biomes_Night_and_Barrier_Design.md', 10],
+    ['25_Nocturnal_Gameplay_Loop_Stealth_Lighting_and_EyeShine_Detection.md', 10],
+    ['26_Biome_Lighting_and_Sightlines_AntiVista_Fog_and_Canopy_Design.md', 10],
+    ['27_Solo_Dev_Simplification_Playbook_MVP_Architecture.md', 6],
+    ['28_First_Person_View_God_of_War_Camera_and_Combat_Feel.md', 8],
+    ['29_Solo_Dev_Timeline_Todo_Tracker_and_Necessity_Audit.md', 4],
+    ['30_The_Crux_of_All_Research_Distilled_Bible.md', 6],
   ];
   for (const [filename, expectedSources] of expectedDocs) {
     const docContent = fs.readFileSync(

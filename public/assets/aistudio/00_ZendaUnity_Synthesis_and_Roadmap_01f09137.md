@@ -1,6 +1,6 @@
 # ZendaUnity — Cross-Domain Synthesis & Prioritized Engineering Roadmap
 
-This synthesis consolidates the actionable recommendations from all nineteen research documents (`01`–`19`) into one deduplicated, dependency-ordered roadmap (**P0 → P3**) tailored to **ZendaUnity / Infinite Flow** (`Unity 6000.6.7f1`, `URP 17.6.0`, `Netcode.GameObjects 2.14.0`, `GDD.md`, `PROTOCOL.md`).
+This synthesis consolidates the actionable recommendations from all twenty-six research documents (`01`–`26`) into one deduplicated, dependency-ordered roadmap (**P0 → P3**) tailored to **ZendaUnity / Infinite Flow** (`Unity 6000.6.7f1`, `URP 17.6.0`, `Netcode.GameObjects 2.14.0`, `GDD.md`, `PROTOCOL.md`).
 
 ---
 
@@ -162,9 +162,65 @@ This synthesis consolidates the actionable recommendations from all nineteen res
 | **P1** | Implement `BuildSynergyRouter` wiring the 4 orthogonal build slots (`Bloodline × Weapon × Relic × Runeword`) through zero-GC `CombatEventTag` listeners (`OnParry`, `OnWeakspotCrit`, `OnBleedProc`). | `BuildSynergyRouter.cs`, `TransformationCardSO.cs` | **M** | `19 §1` |
 | **P2** | Build `MainGodExchangeService` (dual-currency `Reward Points + D–S Plot Badges` unlocks, Relic Salvage / Affix-Lock Reforging under ACID `op_id` transactions) and `Tools/build_balance_sim.cs` (`10,000`-build Monte Carlo CI gate). | `MainGodExchangeService.cs`, `Tools/build_balance_sim.cs` | **M–L** | `19 §3–4` |
 
+### S. Advanced WorldGen: Tectonics, Hydraulic Erosion & River Hydrology (`20`)
+| Priority | Recommendation | Affected System / Files | Effort | Source |
+|---|---|---|---|---|
+| **P1** | Implement `TectonicContinentJob` generating `12–18` Voronoi tectonic plates with convergent/divergent uplift and `64`-sample Continentalness & Peaks-and-Valleys spline LUTs. | `TectonicContinentJob.cs`, `WorldMatrixGenerator.cs` | **M** | `20 §1` |
+| **P1** | Build `HydraulicErosion.compute` running Hans Beyer's deterministic droplet hydraulic erosion (`65,000` droplets/sector, `32 m` overlap apron) plus `42°` thermal talus slippage in `< 6 ms`. | `HydraulicErosion.compute`, `TerrainSectorBuilder.cs` | **M** | `20 §2` |
+| **P1** | Implement Burst `HydrologyRiverSolverJob` executing Barnes' `O(N log N)` Priority-Flood depression filling, D8 flow accumulation, Strahler stream carving, waterfall tagging, and `SurfaceCell.WaterLevel` export. | `HydrologyRiverSolverJob.cs`, `SurfaceCell.cs` | **M–L** | `20 §3` |
+| **P2** | Add `RiverMeshAndBridgeBuilder` emitting flow-mapped URP river ribbons, waterfall plunge-pool mist VFX, and automatic ford/bridge snapping across `DelaunayMstRoadSolver` crossings. | `RiverMeshAndBridgeBuilder.cs`, `DelaunayMstRoadSolver.cs` | **M** | `20 §3` |
+
+### T. Advanced Building Generation: Roofs, Facades, Furnishing & Destruction (`21`)
+| Priority | Recommendation | Affected System / Files | Effort | Source |
+|---|---|---|---|---|
+| **P1** | Implement Burst `StraightSkeletonRoofJob` generating watertight Weighted Straight-Skeleton roofs (Hip, Gable, Mansard, Flat-Parapet, and upturned Eastern *XieShan* pagoda eaves) on `L`/`T`/`U` footprints. | `StraightSkeletonRoofJob.cs`, `CgaBuildingGrammarJob.cs` | **M–L** | `21 §1` |
+| **P1** | Upgrade `FacadeDepthAndPlinthBuilder` with 3-plane facade relief (`+0.15 m` pilasters/belt courses, `-0.22 m` recessed windows), `-2 m` to `-6 m` sloped-terrain plinths, and automatic entrance stairs. | `FacadeDepthAndPlinthBuilder.cs`, `WorldStructureBuilder.cs` | **M** | `21 §2` |
+| **P2** | Build 3-pass `InteriorFurnishingJob` reserving `>= 1.4 m` door/combat clearance lanes (`NoPropMask`), snapping role-matched wall furniture, and placing waist-high FPS cover centerpieces inside Treemap rooms. | `InteriorFurnishingJob.cs`, `SquarifiedFloorplanJob.cs` | **M** | `21 §3` |
+| **P2** | Implement `ModularDestructionController` with 3-state (`Intact → Cracked → Breached`) `BRG` swaps, bounded `16`-hop vertical support-graph collapse, client debris VFX, and compact NGO bitmask sync. | `ModularDestructionController.cs`, `StructuralSupportSolver.cs` | **M–L** | `21 §4` |
+
+### U. Studio Engineering Best Practices, Determinism & LiveOps Safety (`22`)
+| Priority | Recommendation | Affected System / Files | Effort | Source |
+|---|---|---|---|---|
+| **P0** | Partition codebase into the 5-layer one-way `.asmdef` DAG (`Zenda.Core` → `Zenda.World.PCG` → `Zenda.Sim` → `Zenda.Netcode` → `Zenda.Presentation`) with zero circular references or global singletons. | `Assets/_Project/Scripts/*/*.asmdef` | **M** | `22 §1` |
+| **P0** | Enforce automated `AIAssetPostprocessor` import gates (triangle caps, KTX2/Meshopt checks, `<= 22` mob bones, `Optimize Game Objects`), Git LFS `.gitattributes`, and `UnityYAMLMerge`. | `AIAssetPostprocessor.cs`, `.gitattributes` | **S–M** | `22 §4` |
+| **P1** | Add `GoldenSeedDeterminismTests` locking 5 Golden Seeds with cross-OS SHA-256 digests, `100`-seed solvability fuzzing, `10,000`-build Monte Carlo DPS gates, and deterministic `InputFrame[]` replays. | `GoldenSeedDeterminismTests.cs`, `InputReplayRecorder.cs` | **M** | `22 §2–3` |
+| **P1** | Build `RemoteFeatureFlagService` providing server-driven kill-switches and tuning overrides for every World Mutator, Bloodline, and Loot Table plus `schemaVersion` save migrators. | `RemoteFeatureFlagService.cs`, `SchemaMigrator.cs` | **M** | `22 §1, §4` |
+
+### V. Xianxia × Infinite Flow: Cultivation Realms, Sects & Tribulations (`23`)
+| Priority | Recommendation | Affected System / Files | Effort | Source |
+|---|---|---|---|---|
+| **P1** | Build `SpiritVeinAndSectGenerator` adding `SpiritVein` energy-spline heatmaps, floating karst spire 3D overhang rules, and vertical multi-terrace Mountain-Gate Sects with curved *XieShan* pagoda roofs. | `SpiritVeinAndSectGenerator.cs`, `StraightSkeletonRoofJob.cs` | **M–L** | `23 §2` |
+| **P1** | Implement `FlyingSwordArrayWeapon` (`1–7` orbital blades, Qi reservoir recall, parryable Sword Array fields) plus deployable `3`-point **Formation Flags** and quick-throw **Talismans**. | `FlyingSwordArrayWeapon.cs`, `FormationArrayController.cs` | **M** | `23 §3` |
+| **P1** | Build server-authoritative `HeavenlyTribulationDirector` triggering `3/6/9`-wave lightning breakthrough events with APV thunderclouds, telegraphed ground runes, Heart Demon ambushes, and double-wrath inner-ring interference rules. | `HeavenlyTribulationDirector.cs`, `DeterministicWeatherDirector.cs` | **M–L** | `23 §3` |
+| **P2** | Implement `CultivationAndAlchemyService` mapping *Qi Condensation → Nascent Soul* horizontal mechanics (*Sword Flight*, *Spiritual Sense*, *Dao Domain*) onto `T6` Bloodlines (`<= 1.60×` cap) plus Main God Hub Alchemy Cauldron crafting. | `CultivationAndAlchemyService.cs`, `MainGodExchangeService.cs` | **M** | `23 §1, §3` |
+
+### W. Low-Visibility Exploration & Hunt, Hazard Lakes & Cube Barrier (`24`)
+| Priority | Recommendation | Affected System / Files | Effort | Source |
+|---|---|---|---|---|
+| **P0** | Configure `MoonlitNightProfile` with raised slate-blue APV ambient (`EV -1.2`), `45°` moonlight Fresnel silhouette rim, retro-reflective predator eye-shine (`8–32 m`), and `4 m` cave-mouth transition into true darkness (`EV -5.0`). | `MoonlitNightProfile.cs`, `Zenda_URP_Asset.asset` | **S–M** | `24 §1` |
+| **P0** | Build `AntiVistaSightlineSolver` enforcing `15–20%` mountain cap, 3-layer forest occlusion (`0–2 m` brush, `25–40 m` trunk visibility, `>= 82%` `8 m+` canopy), valley-weighted `120–180 m` biome fog, pocketed POI elevation checks, and `<= 7.5 m` smoke. | `AntiVistaSightlineSolver.cs`, `StratifiedPoiPlacer.cs` | **M** | `24 §2–3` |
+| **P1** | Implement `HazardLakeAndEcologySystem` covering Water/Lava/Ice/Slime lake physics & audio hazards, `WildlifeAlarmDirector` (flushing canopy birds & quieting insects), `TrackTrailSystem` (aging tracks/snapped brush), and `5.5–7.5 m` under-canopy Sentry Towers. | `HazardLakeAndEcologySystem.cs`, `WildlifeAlarmDirector.cs` | **M–L** | `24 §3–5` |
+| **P1** | Author `URP_WorldCubeBarrier.shader` (`alpha = 0` past `30 m`, proximity-fade cyan hex grid + ripple within `20–30 m`) and enforce a `40–60 m` encounter/camp inset buffer from all four cube walls. | `URP_WorldCubeBarrier.shader`, `StratifiedPoiPlacer.cs` | **S–M** | `24 §6` |
+
+### X. Nocturnal Gameplay Loop, Mesopic Stealth & Eye-Shine Detection (`25`)
+| Priority | Recommendation | Affected System / Files | Effort | Source |
+|---|---|---|---|---|
+| **P0** | Author `URP_TapetumEyeShine.shader` combining passive moonlit gaze glints (`8–32 m`), active-beam retroreflection (`pow(dot(L,V), 36)`, `<= 45 m`), natural blink gates, Z-depth foliage occlusion, and species-coded colors/shapes. | `URP_TapetumEyeShine.shader`, `MonsterBrain.cs` | **M** | `25 §2` |
+| **P0** | Implement `StealthLightSampler` (`5 Hz` `3`-bone APV + dynamic-light + `SurfaceCell` brush sampling) and `NocturnalPerceptionHub` (ADSR suspicion curve, `OnSpotlighted` reactions, and downwind scent cones). | `StealthLightSampler.cs`, `NocturnalPerceptionHub.cs` | **M–L** | `25 §2–3` |
+| **P1** | Build `MesopicNightGradeController` enforcing the `EV -1.2` outdoor readability floor, `38%` controlled Purkinje shadow desaturation (preserving warm campfire/lava contrast), synced Moon Phases, and `4 m` cave-mouth `EV -5.0` blends. | `MesopicNightGradeController.cs`, `MoonlitNightProfile.cs` | **S–M** | `25 §1` |
+| **P1** | Implement `NocturnalHuntDirector` driving the 5-phase Dusk-to-Dawn ecology loop, `1.35×` stealth opener crits (`<= 1.60×` cap), night-exclusive *Tapetum Gland*/herb spawns, and `4-byte` NGO stealth/gaze sync + XAG captions. | `NocturnalHuntDirector.cs`, `AIThreatDirector.cs` | **M** | `25 §4–5` |
+
+### Y. Biome Lighting, Atmospheric Height Fog & Canopy Sightlines (`26`)
+| Priority | Recommendation | Affected System / Files | Effort | Source |
+|---|---|---|---|---|
+| **P0** | Author the 4 `BiomeVisualProfileSO` color scripts (*Temperate*, *Volcanic*, *Glacial*, *Toxic*) with daylight/mesopic-night Kelvin palettes, APV bounce hues, clamped snow albedo (`<= 0.78`), subsurface leaf tint, and `3.0 s` frontier blending. | `BiomeVisualProfileSO.cs`, `BiomeLightingBlender.cs` | **S–M** | `26 §1` |
+| **P0** | Build `AtmosphericAntiVistaFogFeature` (URP 17 RenderGraph half-res valley-weighted exponential height fog + bilateral upscaling `~0.35 ms`, skybox exclusion, Mie in-scattering, `110–180 m` micro-tactic cutoffs). | `AtmosphericAntiVistaFogFeature.cs`, `URP_BiomeHeightFog.shader` | **M** | `26 §2` |
+| **P1** | Implement `BiomeSightlineStrataBuilder` adapting 3-layer anti-vista occlusion across all 4 biomes (broadleaf canopies, volcanic obsidian fins, glacial snowdrifts/spruce pockets, mire hanging vines/giant mushrooms) plus `FoliageMask` trail corridors. | `BiomeSightlineStrataBuilder.cs`, `GpuFoliageSystem.cs` | **M–L** | `26 §3` |
+| **P1** | Add `100`-seed CI `AntiVistaSightlineAuditTests` asserting `>= 90%` summit-to-POI occlusion (canopy geometry or `T <= 0.15` fog) and `25–40 m` mean ground-level sightlines across all four biomes. | `AntiVistaSightlineAuditTests.cs`, `AntiVistaSightlineSolver.cs` | **S–M** | `26 §4` |
+
 ---
 
-## 2. Top 22 Project Risks & Mitigations
+## 2. Top 29 Project Risks & Mitigations
 
 | # | Risk | Impact | Mitigation |
 |---|---|---|---|
@@ -190,3 +246,10 @@ This synthesis consolidates the actionable recommendations from all nineteen res
 | **20** | **Unbounded Chunk-Border Stutters, Heap Leaks & Far-Origin Float Jitter (`17 §1–5`)** | High-speed infinite traversal triggers multi-chunk generation bursts (`> 25 ms`), Boehm GC / `Mesh` memory leaks, first-sight PSO stalls (`80–300 ms`), and `float32` precision shimmer past `4,096 m`. | Enforce `<= 1.2 ms/frame` time-sliced PCG commits, fixed toroidal ring-buffer pools with `MeshDataArray` uploads (`0 B` GC), `32×32 m` async NavMesh tiles, `GraphicsStateCollection` PSO pre-warming, and `2,048 m` sector-aligned floating-origin rebasing. |
 | **21** | **Foliage Pop-In, Interior Rain Leaks & CPU Grass Culling Stalls (`18 §2–3`)** | Spawning `100k+` foliage blades via CPU objects blows draw calls, grass pokes through Orc camps/roads, and rain falls through enterable CGA building roofs. | Drive all ground clutter via compute-culled `Graphics.RenderMeshIndirect` sampling `SurfaceCell.FoliageMask == 0` exclusions, throttle APV scenario blending (`2` cells/frame), and clip GPU rain particles against a `4 Hz` top-down roof occlusion depth map. |
 | **22** | **Multiplicative Cross-Genre DPS Explosions & RNG Bloodline Droughts (`19 §2–3`)** | Uncapped multiplicative affixes across Bloodlines, Weapons, and Runewords create `10×–100×` boss one-shots, while pure RNG boss drops frustrate players on `12%` blueprints. | Lock `CombatMath.cs` to the 4-bucket damage formula (`Bucket 2 <= 1.60×` cap) with proc ICDs, validate `10,000` build permutations in CI, and protect rare Boss Bloodlines with server-tracked PRD pity counters (`N_max = 6`) + Relic Salvage affix locking. |
+| **23** | **Erosion Chunk Seams & Dead-End Uphill Rivers (`20 §2–3`)** | Per-chunk droplet erosion creates vertical cliff seams between sectors, and raw noise rivers terminate in inland pits instead of reaching the sea. | Compute droplet hydraulic erosion across `512×512 m` macro sectors with a `32 m` discarded overlap apron, and run Barnes' `O(N log N)` Priority-Flood depression filling before Strahler stream carving. |
+| **24** | **Flat Box Skylines, Blocked Interior Doors & Physics Fracture Lag (`21 §1–4`)** | Flat-roofed box buildings look synthetic, random furniture traps AI inside doorways, and real-time Voronoi fracture physics swamps NGO bandwidth. | Generate `L`/`T`/`U` and *XieShan* roofs via Weighted Straight Skeletons, enforce 3-plane facade relief and `1.4 m` `NoPropMask` door clearance rings, and drive destruction with 3-state `BRG` swaps + bounded `16`-hop support graphs. |
+| **25** | **Silent PCG Desyncs, Monolithic Recompiles & Unpatchable Live Exploits (`22 §1–4`)** | `UnityEngine.Random`, unordered `Dictionary` iteration, and monolithic `Assembly-CSharp` coupling cause untraceable multiplayer desyncs and slow iteration. | Enforce the 5-layer `.asmdef` DAG, ban `UnityEngine.Random` in favor of `xxHash32` + Golden-Seed SHA-256 CI locks, automate `AIAssetPostprocessor` budgets, and gate every Mutator/Bloodline behind server LiveOps kill-switches. |
+| **26** | **Exponential Xianxia Realm Scaling Breaking Cross-Genre Co-Op (`23 §1, §3`)** | Translating cultivation novel `10,000×` power gaps directly into damage stats renders Sci-Fi/Eldritch squadmates obsolete and trivializes World Bosses. | Map *Qi Condensation → Nascent Soul* onto horizontal mechanic unlocks (*Sword Flight*, *Spiritual Sense*, *Formation Arrays*, *Soul-Avatar Decoy*) inside the shared `<= 1.60×` Bucket-2 cap and gate breakthroughs behind multiplayer Heavenly Tribulation events. |
+| **27** | **Mountain-Peak X-Ray Scouting, Pitch-Black Night Stalls & Cube-Wall Fights (`24 §1–2, §6`)** | Over-mountainous maps with sparse canopies let players scout every camp from one peak; `#000000` nights force torch-spam or AFK waiting; encounters near cube edges pin enemies awkwardly against flat walls. | Enforce `15–20%` mountain cap, 3-layer forest occlusion (`25–40 m` sightlines, `>= 82%` `8 m+` canopy), valley-weighted `120–180 m` fog, `EV -1.2` moonlit night vs. `EV -5.0` caves, and `alpha = 0` (`> 30 m`) Transparent Blue Cube with `40–60 m` encounter inset. |
+| **28** | **Gamma-Cheat Night Exploits, Always-On Eye-Shine & Fragile Pixel Stealth (`25 §1–3, §5`)** | Players cranking monitor gamma bypass darkness; 360° unmasked glowing eyes ruin ambush tension; GPU screen-readback light meters break under bloom/post-processing and desync multiplayer stealth AI. | Pair `EV -1.2` mesopic readability with server AOI/sightline culling, mask `URP_TapetumEyeShine.shader` strictly by gaze/beam retroreflection + Z-depth + blinks, and evaluate stealth via `5 Hz` `3`-bone CPU light-probe/linecast sampling. |
+| **29** | **Monochrome Biome Fatigue, Flat Fog Walls & Non-Forest Anti-Vista Leaks (`26 §1–4`)** | Uniform green forests or clipped white snow erase silhouettes; linear fog turns mountain peaks into grey walls; treeless volcanic/glacial biomes leak camp positions across long valleys. | Enforce value-first 4-biome color scripts (`<= 0.78` snow albedo + subsurface canopy scatter), deploy valley-weighted URP 17 RenderGraph height fog (`110–180 m` basin cutoff), adapt 3-layer cover per biome (obsidian fins, spruce pockets, hanging vines), and gate PRs with `100`-seed `AntiVistaSightlineAuditTests`. |

@@ -15,10 +15,10 @@ export const StratumFlags = {
 
 export const ZoneCode = {
   Wilderness: 0,
-  CityCore: 1,
-  CityLot: 2,
+  CampBossAltar: 1,
+  CampShack: 2,
   Road: 3,
-  Plaza: 4,
+  CampYard: 4,
   Buffer: 5,
   BossArena: 6,
 } as const;
@@ -26,6 +26,291 @@ export const ZoneCode = {
 export type ZoneCodeValue = (typeof ZoneCode)[keyof typeof ZoneCode];
 
 export type MatrixViewLayer = 'all' | 'surface' | 'underwater' | 'underground' | 'foliage';
+
+export type TribeId = 'goblin' | 'elven' | 'demon';
+export type CampScaleTier = 'small-simple' | 'medium-standard' | 'big-complex';
+export type MatrixCampSlotId = 'west' | 'northeast' | 'southeast';
+
+export interface TribeDefinition {
+  id: TribeId;
+  name: string;
+  campLabel: string;
+  mapCode: string;
+  factionCode: number;
+  eraCode: number;
+  techProfile: string;
+  architectureSummary: string;
+  shackTypes: [string, string, string, string];
+  totemMarks: [string, string, string, string];
+  campProps: [string, string, string, string];
+  bossByScale: Record<CampScaleTier, string>;
+  clearEffect: string;
+}
+
+export interface CampScaleDefinition {
+  id: CampScaleTier;
+  label: string;
+  shortLabel: string;
+  complexitySummary: string;
+  clearingRadius: number;
+  blendRadius: number;
+  hutCount: number;
+  monsterCount: number;
+  lieutenantCount: number;
+  plotGrade: 'D' | 'C' | 'B' | 'A';
+  rewardPoints: number;
+  shackOffsets: readonly [number, number][];
+}
+
+export interface MatrixCampSlotConfig {
+  slotId: MatrixCampSlotId;
+  regionLabel: string;
+  center: { x: number; z: number };
+  elevation: number;
+  tribe: TribeId;
+  scale: CampScaleTier;
+}
+
+export type MatrixCampLayout = Record<
+  MatrixCampSlotId,
+  { tribe: TribeId; scale: CampScaleTier }
+>;
+
+export const TRIBE_LIST: TribeId[] = ['goblin', 'elven', 'demon'];
+export const CAMP_SCALE_LIST: CampScaleTier[] = [
+  'small-simple',
+  'medium-standard',
+  'big-complex',
+];
+
+export const TRIBE_DEFINITIONS: Record<TribeId, TribeDefinition> = {
+  goblin: {
+    id: 'goblin',
+    name: 'Goblin Tribe',
+    campLabel: 'Goblin Camp',
+    mapCode: 'G',
+    factionCode: 1,
+    eraCode: 0,
+    techProfile: 'Zero-tech prehistoric scavengers (mud-daub, bent pine branches, hides, sharpened stakes)',
+    architectureSummary: 'Low crooked mud-and-branch huts clustered tightly around a smoky stone-ring firepit.',
+    shackTypes: [
+      'Crooked_MudBranch_Hut',
+      'Stretched_Hide_LeanTo',
+      'Slanted_Thatch_Hovel',
+      'Bent_PineBough_Den',
+    ],
+    totemMarks: [
+      'Skull_Antler_Totem',
+      'Goblin_Bone_Cairn',
+      'Hanging_Fang_Post',
+      'Painted_Hide_Banner',
+    ],
+    campProps: [
+      'StoneRing_Firepit',
+      'Sharpened_Branch_Stakes',
+      'Bone_Trophy_Heap',
+      'Resin_Branch_Torch',
+    ],
+    bossByScale: {
+      'small-simple': 'Goblin Scout Leader',
+      'medium-standard': 'Goblin Tribe Warboss',
+      'big-complex': 'Goblin Great-Chieftain + 2 Shamans',
+    },
+    clearEffect:
+      'Extinguishes tribal war-fires, halts forest trail ambushes, and unlocks a safe stone-ring campfire.',
+  },
+  elven: {
+    id: 'elven',
+    name: 'Elven Tribe',
+    campLabel: 'Elven Camp',
+    mapCode: 'V',
+    factionCode: 4,
+    eraCode: 2,
+    techProfile: 'Organic woodland craft (living bent-bough frames, woven vines, bark-thatch, carved antler & moonstone)',
+    architectureSummary: 'Slanted woven-branch shelters and moss-bark bowers nestled beneath high canopy trees.',
+    shackTypes: [
+      'Woven_LivingRoot_Hut',
+      'MossBark_Bower_Shelter',
+      'BentBough_Vine_LeanTo',
+      'Canopy_Perch_Lodge',
+    ],
+    totemMarks: [
+      'Carved_Antler_Shrine',
+      'Moonstone_Branch_Totem',
+      'Woven_Leaf_Effigy',
+      'Spirit_Chime_Bough',
+    ],
+    campProps: [
+      'MossStone_Hearth',
+      'Thorny_Vine_Barricade',
+      'Woven_Reed_QuiverRack',
+      'Glow_Spore_Lantern',
+    ],
+    bossByScale: {
+      'small-simple': 'Elven Outrider Warden',
+      'medium-standard': 'Elven Grove Huntmaster',
+      'big-complex': 'Elven Elder Arch-Warden + 2 Sentinels',
+    },
+    clearEffect:
+      'Calms woodland patrol horns, reveals glowing flora trail markers, and lifts canopy ambush pressure.',
+  },
+  demon: {
+    id: 'demon',
+    name: 'Demon Tribe',
+    campLabel: 'Demon Camp',
+    mapCode: 'D',
+    factionCode: 5,
+    eraCode: 1,
+    techProfile: 'Barbaric zero-tech war-tribe (giant bone-rib arches, thick beast hides, charred skulls, jagged rocks)',
+    architectureSummary: 'Crooked bone-ribbed pavilions and blood-stained hide shelters ringing a blazing ash hearth.',
+    shackTypes: [
+      'BoneRib_Hide_Shelter',
+      'Charred_Skull_Hovel',
+      'Jagged_Boulder_LeanTo',
+      'Barbaric_Pelt_Pavilion',
+    ],
+    totemMarks: [
+      'Horned_Skull_Monolith',
+      'Ribcage_War_Totem',
+      'Ash_Blood_Cairn',
+      'Charred_Antler_Pike',
+    ],
+    campProps: [
+      'Blazing_Ash_Firepit',
+      'Jagged_Bone_StakeRing',
+      'Flint_Cleaver_Heap',
+      'Smoldering_Skull_Pile',
+    ],
+    bossByScale: {
+      'small-simple': 'Demon Stalker Alpha',
+      'medium-standard': 'Demon Tribe Overlord',
+      'big-complex': 'Abyssal Demon Warlord + 2 Brutes',
+    },
+    clearEffect:
+      'Breaks barbaric war-horn reinforcements across the woods and drops a Warlord Bone-Seal.',
+  },
+};
+
+export const CAMP_SCALE_DEFINITIONS: Record<CampScaleTier, CampScaleDefinition> = {
+  'small-simple': {
+    id: 'small-simple',
+    label: 'Small · Simple',
+    shortLabel: 'Small',
+    complexitySummary: 'Compact 4-hut scouting camp with 1 open firepit ring (fast to clear & build).',
+    clearingRadius: 1.7,
+    blendRadius: 1.8,
+    hutCount: 4,
+    monsterCount: 12,
+    lieutenantCount: 0,
+    plotGrade: 'D',
+    rewardPoints: 500,
+    shackOffsets: [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ],
+  },
+  'medium-standard': {
+    id: 'medium-standard',
+    label: 'Medium · Standard',
+    shortLabel: 'Medium',
+    complexitySummary: 'Classic 8-hut tribal camp with 20–24 patrolling monsters + 1 Camp Boss.',
+    clearingRadius: 2.5,
+    blendRadius: 2.0,
+    hutCount: 8,
+    monsterCount: 24,
+    lieutenantCount: 0,
+    plotGrade: 'C',
+    rewardPoints: 1000,
+    shackOffsets: [
+      [-2, -1],
+      [-1, -2],
+      [1, -2],
+      [2, -1],
+      [2, 1],
+      [1, 2],
+      [-1, 2],
+      [-2, 1],
+    ],
+  },
+  'big-complex': {
+    id: 'big-complex',
+    label: 'Big · Complex',
+    shortLabel: 'Big',
+    complexitySummary: 'Layered 12-hut stronghold with outer watch-shelters, inner boss hearth & 30 monsters.',
+    clearingRadius: 3.1,
+    blendRadius: 2.0,
+    hutCount: 12,
+    monsterCount: 30,
+    lieutenantCount: 2,
+    plotGrade: 'A',
+    rewardPoints: 1800,
+    shackOffsets: [
+      [-2, -1],
+      [-1, -2],
+      [1, -2],
+      [2, -1],
+      [2, 1],
+      [1, 2],
+      [-1, 2],
+      [-2, 1],
+      [-3, 0],
+      [0, -3],
+      [3, 0],
+      [0, 3],
+    ],
+  },
+};
+
+export const CAMP_SLOT_ANCHORS: Record<
+  MatrixCampSlotId,
+  { regionLabel: string; center: { x: number; z: number }; elevation: number }
+> = {
+  west: {
+    regionLabel: 'West Woods Clearing',
+    center: { x: 5, z: 5 },
+    elevation: 16.5,
+  },
+  northeast: {
+    regionLabel: 'Northeast Canopy Glade',
+    center: { x: 19, z: 4 },
+    elevation: 18.2,
+  },
+  southeast: {
+    regionLabel: 'Southeast Crag Highland',
+    center: { x: 18, z: 17 },
+    elevation: 17.5,
+  },
+};
+
+export const DEFAULT_CAMP_LAYOUT: MatrixCampLayout = {
+  west: { tribe: 'goblin', scale: 'medium-standard' },
+  northeast: { tribe: 'elven', scale: 'small-simple' },
+  southeast: { tribe: 'demon', scale: 'big-complex' },
+};
+
+export function getDefaultCampLayoutForPreset(presetId: string): MatrixCampLayout {
+  if (presetId === 'elf-world') {
+    return {
+      west: { tribe: 'elven', scale: 'big-complex' },
+      northeast: { tribe: 'goblin', scale: 'small-simple' },
+      southeast: { tribe: 'demon', scale: 'medium-standard' },
+    };
+  }
+  if (presetId === 'netherworld') {
+    return {
+      west: { tribe: 'goblin', scale: 'small-simple' },
+      northeast: { tribe: 'demon', scale: 'medium-standard' },
+      southeast: { tribe: 'demon', scale: 'big-complex' },
+    };
+  }
+  return {
+    west: { ...DEFAULT_CAMP_LAYOUT.west },
+    northeast: { ...DEFAULT_CAMP_LAYOUT.northeast },
+    southeast: { ...DEFAULT_CAMP_LAYOUT.southeast },
+  };
+}
 
 export interface SurfaceCell {
   x: number;
@@ -45,14 +330,8 @@ export interface MatrixRealmPreset {
   id: string;
   label: string;
   defaultSeed: number;
-  dryStyle: [number, number, number]; // biome, era, faction
-  sunkenStyle: [number, number, number];
-  dryCityName: string;
-  sunkenCityName: string;
+  primaryBiomeCode: number;
   treeLabel: string;
-  glassTypes: [string, string, string, string];
-  inscriptions: [string, string, string, string];
-  adornments: [string, string, string, string];
   weatheringPreset: string;
   gravityScale: number;
 }
@@ -60,121 +339,73 @@ export interface MatrixRealmPreset {
 export const MATRIX_REALM_PRESETS: MatrixRealmPreset[] = [
   {
     id: 'sunken-ash',
-    label: 'Realm of Sunken Ash',
+    label: 'Realm of Ashwood',
     defaultSeed: 40771,
-    dryStyle: [0, 1, 1],
-    sunkenStyle: [2, 0, 2],
-    dryCityName: 'Ashhold',
-    sunkenCityName: 'DrownedVault',
+    primaryBiomeCode: 0,
     treeLabel: 'AshPine_Tree',
-    glassTypes: ['Clear_Normal', 'Church_CrimsonStained', 'Necrotic_Glow', 'Cracked_Ruin'],
-    inscriptions: ['None', 'Rune_Seal_A', 'Guild_Crest_B', 'Barnacle_Crack_C'],
-    adornments: ['Iron_Sconce', 'Gargoyle_Crest', 'Bone_Totem', 'Kelp_Lantern'],
     weatheringPreset: 'moss_and_ash',
     gravityScale: 1.0,
   },
   {
     id: 'elf-world',
-    label: 'Elf Forest Realm',
+    label: 'Primeval Canopy Wilds',
     defaultSeed: 19402,
-    dryStyle: [4, 1, 4],
-    sunkenStyle: [2, 0, 4],
-    dryCityName: 'SylvanSpire',
-    sunkenCityName: 'MoonwellSanctum',
+    primaryBiomeCode: 4,
     treeLabel: 'Starleaf_CanopyTree',
-    glassTypes: ['Clear_Normal', 'Amber_LeafStained', 'Emerald_Lattice', 'Moss_Veiled'],
-    inscriptions: ['None', 'Floral_Filigree', 'Starlight_Verse', 'Water_Sigil'],
-    adornments: ['Leaf_Arch_Lintel', 'Spiral_Finial', 'Moon_Lantern', 'Root_Archway'],
     weatheringPreset: 'golden_moss',
     gravityScale: 0.92,
   },
   {
     id: 'netherworld',
-    label: 'Netherworld Abyss',
+    label: 'Scorched Crag Wilds',
     defaultSeed: 90442,
-    dryStyle: [5, 0, 5],
-    sunkenStyle: [6, 0, 5],
-    dryCityName: 'ObsidianKeep',
-    sunkenCityName: 'CinderCaldera',
+    primaryBiomeCode: 5,
     treeLabel: 'Charred_BasaltSpire',
-    glassTypes: ['Smoked_Obsidian', 'Crimson_EmberGlass', 'Amber_MagmaPane', 'Shattered_Slag'],
-    inscriptions: ['None', 'Abyss_Brand', 'Chain_Oath', 'Lava_Fracture'],
-    adornments: ['Obsidian_Obelisk', 'Suspended_Chain', 'Spiked_Battlement', 'Magma_Brazier'],
     weatheringPreset: 'volcanic_ash',
     gravityScale: 1.25,
   },
   {
     id: 'heavenworld',
-    label: 'Heavenworld Celestial',
+    label: 'Highland Mist Wilds',
     defaultSeed: 11088,
-    dryStyle: [7, 4, 6],
-    sunkenStyle: [8, 0, 6],
-    dryCityName: 'AetherCitadel',
-    sunkenCityName: 'CloudBasinShrine',
+    primaryBiomeCode: 7,
     treeLabel: 'Jade_CloudCypress',
-    glassTypes: ['Radiant_Clear', 'Gold_CelestialGlass', 'Cyan_AetherPane', 'Frosted_Mist'],
-    inscriptions: ['None', 'Halo_Script', 'Heavenly_Edict', 'Star_Chart'],
-    adornments: ['Halo_Ring', 'Winged_Pillar', 'Golden_DomeCap', 'Cloud_Lantern'],
     weatheringPreset: 'gold_patina',
     gravityScale: 0.65,
   },
   {
     id: 'zombie-megacity',
-    label: 'Quarantine Megacity',
+    label: 'Blighted Outskirts Wilds',
     defaultSeed: 20489,
-    dryStyle: [9, 3, 7],
-    sunkenStyle: [10, 2, 7],
-    dryCityName: 'SectorNineBlock',
-    sunkenCityName: 'FloodedSubway',
+    primaryBiomeCode: 9,
     treeLabel: 'Overgrown_StreetOak',
-    glassTypes: ['Shattered_Office', 'Red_HazardStrobe', 'Boarded_Storefront', 'Biohazard_Tint'],
-    inscriptions: ['None', 'Quarantine_Stencil', 'SOS_Graffiti', 'CDC_Seal'],
-    adornments: ['Emergency_Beacon', 'Concrete_Barricade', 'HVAC_VentUnit', 'Security_Shutter'],
     weatheringPreset: 'rust_and_grime',
     gravityScale: 1.0,
   },
   {
     id: 'cyberpunk-spire',
-    label: 'Neon Kowloon Megaspire',
+    label: 'Storm-Scarred Badlands',
     defaultSeed: 77021,
-    dryStyle: [11, 4, 8],
-    sunkenStyle: [10, 3, 8],
-    dryCityName: 'KowloonApex',
-    sunkenCityName: 'UndergridCistern',
-    treeLabel: 'Holo_NeonPylon',
-    glassTypes: ['Wet_CurtainGlass', 'Cyan_HoloDisplay', 'Magenta_CorpSign', 'Tinted_ArmorGlass'],
-    inscriptions: ['None', 'Corp_Logo_A', 'Syndicate_Tag', 'Firewall_Glyph'],
-    adornments: ['Holo_Billboard', 'Skybridge_Truss', 'LED_LightStrip', 'Vent_Louver'],
-    weatheringPreset: 'wet_neon_slick',
+    primaryBiomeCode: 11,
+    treeLabel: 'Gnarled_StormPine',
+    weatheringPreset: 'wet_stone_moss',
     gravityScale: 1.0,
   },
   {
     id: 'xianxia-sect',
-    label: 'Nine-Heavens Sword Sect',
+    label: 'Nine-Peaks Primal Wilds',
     defaultSeed: 33901,
-    dryStyle: [12, 0, 9],
-    sunkenStyle: [8, 0, 9],
-    dryCityName: 'JadePeakPavilion',
-    sunkenCityName: 'SpiritVeinBasin',
+    primaryBiomeCode: 12,
     treeLabel: 'Cloud_SpiritPine',
-    glassTypes: ['Jade_Lattice', 'Golden_QiBarrier', 'Amber_PaperScreen', 'Cracked_SwordSeal'],
-    inscriptions: ['None', 'Sword_Dao_Verse', 'Sect_Formation', 'Tribulation_Seal'],
-    adornments: ['Jade_SwordStele', 'Alchemy_Brazier', 'Floating_Lantern', 'Stone_Lion'],
     weatheringPreset: 'jade_qi_mist',
     gravityScale: 0.78,
   },
   {
     id: 'eldritch-harbor',
-    label: 'Backlund Eldritch Harbor',
+    label: 'Foggy Moorland Wilds',
     defaultSeed: 61844,
-    dryStyle: [13, 2, 10],
-    sunkenStyle: [2, 1, 10],
-    dryCityName: 'GaslampWharf',
-    sunkenCityName: 'DrownedCathedral',
+    primaryBiomeCode: 13,
     treeLabel: 'Gnarled_FogCypress',
-    glassTypes: ['Gaslamp_Amber', 'BloodMoon_Stained', 'Salt_Frosted', 'Eldritch_Violet'],
-    inscriptions: ['None', 'Watcher_EyeSigil', 'Harbor_Crest', 'Abyss_Script'],
-    adornments: ['CastIron_Gaslamp', 'WroughtIron_Escape', 'Bell_Cupola', 'Barnacle_Anchor'],
     weatheringPreset: 'sepia_salt_fog',
     gravityScale: 1.0,
   },
@@ -183,53 +414,71 @@ export const MATRIX_REALM_PRESETS: MatrixRealmPreset[] = [
 export const BIOME_NAMES: Record<number, string> = {
   0: 'AshForest',
   1: 'ObsidianCoast',
-  2: 'SunkenAbyss',
+  2: 'NaturalBasin',
   3: 'DeepCrypt',
   4: 'StarleafGlade',
-  5: 'VolcanicWaste',
-  6: 'MagmaBasin',
-  7: 'CelestialTerrace',
-  8: 'AetherSea',
-  9: 'QuarantineSprawl',
-  10: 'FloodedMetro',
-  11: 'NeonRainDeck',
-  12: 'ImmortalMistPeak',
-  13: 'EldritchFogWharf',
+  5: 'DemonWaste',
+  6: 'BrimstoneRidge',
+  7: 'HighlandWilds',
+  8: 'MistBasin',
+  9: 'OvergrownWilds',
+  10: 'FloodedMarsh',
+  11: 'StormBadlands',
+  12: 'PrimalMistPeak',
+  13: 'EldritchMoor',
 };
 
 export const ERA_NAMES: Record<number, string> = {
-  0: 'Era1_AncientRuins',
-  1: 'Era2_MedievalStone',
-  2: 'Era3_IndustrialBrick',
-  3: 'Era4_BrutalistConcrete',
-  4: 'Era5_GlassTower',
+  0: 'Prehistoric_Hide_Branch',
+  1: 'Barbaric_Bone_Mud',
+  2: 'Woodland_LivingRoot_Craft',
+  3: 'StoneAge_Fieldstone',
+  4: 'Crude_Thatch_Den',
 };
 
 export const FACTION_NAMES: Record<number, string> = {
-  0: 'NeutralAsh',
-  1: 'UndeadGothic',
-  2: 'AbyssalCoral',
-  3: 'RunicCelestial',
-  4: 'ElvenMarble',
-  5: 'AbyssalObsidian',
-  6: 'CelestialJade',
-  7: 'QuarantineCorp',
-  8: 'NeonSyndicate',
-  9: 'SwordCultivator',
-  10: 'EldritchChoir',
+  0: 'Wilderness',
+  1: 'GoblinTribe',
+  2: 'MarshKin',
+  3: 'PrimalRaiders',
+  4: 'ElvenTribe',
+  5: 'DemonTribe',
 };
 
 export const ZONE_NAMES: Record<ZoneCodeValue, string> = {
   0: 'Wilderness',
-  1: 'CityCore',
-  2: 'CityLot',
+  1: 'CampBossAltar',
+  2: 'CampShack',
   3: 'Road',
-  4: 'Plaza',
+  4: 'CampYard',
   5: 'Buffer',
   6: 'BossArena',
 };
 
 export const FACING_LABELS = ['North (0)', 'East (1)', 'South (2)', 'West (3)'] as const;
+
+export function getTribeFromFactionCode(factionCode: number): TribeDefinition {
+  if (factionCode === TRIBE_DEFINITIONS.elven.factionCode) return TRIBE_DEFINITIONS.elven;
+  if (factionCode === TRIBE_DEFINITIONS.demon.factionCode) return TRIBE_DEFINITIONS.demon;
+  return TRIBE_DEFINITIONS.goblin;
+}
+
+export function getResolvedCampSlots(
+  campLayout: MatrixCampLayout = DEFAULT_CAMP_LAYOUT,
+): MatrixCampSlotConfig[] {
+  return (['west', 'northeast', 'southeast'] as MatrixCampSlotId[]).map((slotId) => {
+    const anchor = CAMP_SLOT_ANCHORS[slotId];
+    const cfg = campLayout[slotId];
+    return {
+      slotId,
+      regionLabel: anchor.regionLabel,
+      center: anchor.center,
+      elevation: anchor.elevation,
+      tribe: cfg.tribe,
+      scale: cfg.scale,
+    };
+  });
+}
 
 export function packStyle(biome: number, era: number, faction: number): number {
   return ((biome & 0x3f) | ((era & 0x1f) << 6) | ((faction & 0x1f) << 11)) & 0xffff;
@@ -258,8 +507,8 @@ export function unpackSubCell(packed: number): {
   const subType = packed & 0x03;
   const openingsNESW = (packed >> 2) & 0x0f;
   const specialTag = (packed >> 6) & 0x03;
-  const subNames = ['SolidRock', 'Maze_BrickTunnel', 'Dungeon_ArenaHall', 'Cave_RockArch'];
-  const specialNames = ['None', 'EntranceStairs', 'LootNode', 'BossTrigger'];
+  const subNames = ['SolidRock', 'Rough_BurrowTunnel', 'Cavern_BossChamber', 'Cave_RockArch'];
+  const specialNames = ['None', 'EntranceStairs', 'HoardPile', 'BossTrigger'];
   return {
     subType,
     subTypeName: subNames[subType] ?? 'SolidRock',
@@ -315,25 +564,30 @@ export function formatStratumFlags(flags: number): string[] {
   return labels.length > 0 ? labels : ['None'];
 }
 
+function facingTowardCenter(x: number, z: number, cx: number, cz: number): number {
+  const dx = cx - x;
+  const dz = cz - z;
+  if (Math.abs(dx) >= Math.abs(dz)) {
+    return dx >= 0 ? 1 : 3; // East : West
+  }
+  return dz >= 0 ? 2 : 0; // South : North
+}
+
 export function generateWorldMatrix(
   worldSeed: number,
   preset: MatrixRealmPreset = MATRIX_REALM_PRESETS[0],
+  campLayout: MatrixCampLayout = DEFAULT_CAMP_LAYOUT,
 ): SurfaceCell[] {
   const N = MATRIX_GRID_SIZE;
   const cells: SurfaceCell[] = new Array(N * N);
   const idx = (x: number, z: number) => z * N + x;
 
-  const dryPacked = packStyle(preset.dryStyle[0], preset.dryStyle[1], preset.dryStyle[2]);
-  const sunkenPacked = packStyle(
-    preset.sunkenStyle[0],
-    preset.sunkenStyle[1],
-    preset.sunkenStyle[2],
-  );
+  const wildernessPacked = packStyle(preset.primaryBiomeCode, 0, 0);
+  const basinPacked = packStyle(2, 0, 0);
 
-  // Subtle seed phase shift on continent noise while keeping river/cities deterministic
   const phase = ((worldSeed >>> 0) % 97) * 0.015;
 
-  // PASS 1: Layered Heightmap + River Carving
+  // PASS 1: Layered Heightmap + Natural River / Hazard Basin Carving (ZERO sunken cities)
   for (let z = 0; z < N; z++) {
     for (let x = 0; x < N; x++) {
       const continent = 0.5 + 0.5 * Math.sin(x * 0.14 + phase) * Math.cos(z * 0.12 - phase);
@@ -352,7 +606,7 @@ export function generateWorldMatrix(
         waterLevel: MATRIX_SEA_LEVEL,
         stratum: h >= MATRIX_SEA_LEVEL ? StratumFlags.HasSurface : StratumFlags.IsUnderwater,
         zone: ZoneCode.Wilderness,
-        biomeAndStyle: h >= MATRIX_SEA_LEVEL ? dryPacked : sunkenPacked,
+        biomeAndStyle: h >= MATRIX_SEA_LEVEL ? wildernessPacked : basinPacked,
         cellSeed: hash32(worldSeed, x, z, 0),
         subLayer0: 0,
         foliageMask: 0,
@@ -361,49 +615,76 @@ export function generateWorldMatrix(
     }
   }
 
-  const stampCity = (
-    cx: number,
-    cz: number,
-    flatR: number,
-    blendR: number,
-    targetY: number,
-    underwater: boolean,
-    style: number,
-  ) => {
+  // PASS 2: Organic Dry-Land Tribal Camps (Goblin, Elven, Demon — Small/Simple to Big/Complex)
+  const slots = getResolvedCampSlots(campLayout);
+  for (const slot of slots) {
+    const tribeDef = TRIBE_DEFINITIONS[slot.tribe];
+    const scaleDef = CAMP_SCALE_DEFINITIONS[slot.scale];
+    const style = packStyle(
+      preset.primaryBiomeCode,
+      tribeDef.eraCode,
+      tribeDef.factionCode,
+    );
+    const { x: cx, z: cz } = slot.center;
+
+    // Gentle dry-land clearing leveling
     for (let z = 0; z < N; z++) {
       for (let x = 0; x < N; x++) {
         const d = Math.hypot(x - cx, z - cz);
-        if (d > flatR + blendR) continue;
-        const w = 1 - smoothStep(flatR, flatR + blendR, d);
+        if (d > scaleDef.clearingRadius + scaleDef.blendRadius) continue;
         const c = cells[idx(x, z)];
-        c.elevation = Math.round(lerp(c.elevation, targetY, w) * 100) / 100;
-        if (d <= flatR) {
+        // Never overwrite deep river channel cells
+        if (x >= 10 && x <= 14 && c.elevation < MATRIX_SEA_LEVEL) continue;
+        const w = 1 - smoothStep(scaleDef.clearingRadius, scaleDef.clearingRadius + scaleDef.blendRadius, d);
+        c.elevation = Math.round(lerp(c.elevation, slot.elevation, w) * 100) / 100;
+        if (d <= scaleDef.clearingRadius) {
           c.biomeAndStyle = style;
-          c.stratum = underwater ? StratumFlags.IsUnderwater : StratumFlags.HasSurface;
-          const isStreet = x === cx || z === cz;
-          c.zone = isStreet ? ZoneCode.Road : ZoneCode.CityLot;
-          c.facing = x < cx ? 1 : 3;
+          c.stratum = StratumFlags.HasSurface;
+          c.zone = ZoneCode.CampYard;
+          c.facing = facingTowardCenter(x, z, cx, cz);
         }
       }
     }
-  };
 
-  // PASS 2A: Dry City Plateau centered at (5, 6), flat height = 18.0m
-  stampCity(5, 6, 3.2, 2.5, 18.0, false, dryPacked);
-  // PASS 2B: Intentional Underwater City centered at (18, 17), seabed = 3.2m
-  stampCity(18, 17, 2.8, 2.2, 3.2, true, sunkenPacked);
+    // Center Camp Boss Hearth / Totem Clearing
+    const centerCell = cells[idx(cx, cz)];
+    centerCell.elevation = slot.elevation;
+    centerCell.stratum = StratumFlags.HasSurface;
+    centerCell.zone = ZoneCode.CampBossAltar;
+    centerCell.biomeAndStyle = style;
+    centerCell.facing = 2;
 
-  // PASS 3: Road from Dry City gate across river (x = 12) to East Outpost (19, 8)
-  for (let x = 5; x <= 19; x++) {
-    const z = 8;
+    // Scattered crooked tribal shelters facing inward toward the firepit
+    for (const [dx, dz] of scaleDef.shackOffsets) {
+      const sx = cx + dx;
+      const sz = cz + dz;
+      if (sx < 0 || sx >= N || sz < 0 || sz >= N) continue;
+      const shackCell = cells[idx(sx, sz)];
+      shackCell.elevation = slot.elevation;
+      shackCell.stratum = StratumFlags.HasSurface;
+      shackCell.zone = ZoneCode.CampShack;
+      shackCell.biomeAndStyle = style;
+      shackCell.facing = facingTowardCenter(sx, sz, cx, cz);
+    }
+  }
+
+  // PASS 3: Trodden Game Trail & Fallen-Log River Crossing linking all 3 tribal camps
+  const paintTrailCell = (x: number, z: number, targetY: number) => {
     const c = cells[idx(x, z)];
+    if (c.zone === ZoneCode.CampShack || c.zone === ZoneCode.CampBossAltar) return;
     if (c.elevation < MATRIX_SEA_LEVEL) {
       c.zone = ZoneCode.Road;
       c.stratum |= StratumFlags.HasBridge;
     } else {
       c.zone = ZoneCode.Road;
-      c.elevation = Math.round(lerp(c.elevation, 16.0, 0.7) * 100) / 100;
+      c.elevation = Math.round(lerp(c.elevation, targetY, 0.7) * 100) / 100;
     }
+  };
+
+  // West-to-East main trail across river at z = 9
+  for (let x = 5; x <= 18; x++) {
+    const z = 9;
+    paintTrailCell(x, z, 15.8);
     if (z - 1 >= 0 && cells[idx(x, z - 1)].zone === ZoneCode.Wilderness) {
       cells[idx(x, z - 1)].zone = ZoneCode.Buffer;
     }
@@ -412,7 +693,19 @@ export function generateWorldMatrix(
     }
   }
 
-  // PASS 4: Underground Layer 0 (Y = -12.0m): Cave Entry -> Tunnel -> Maze Loot -> Hall -> Boss Arena
+  // North spur up to Northeast Camp (19, 4)
+  for (let z = 8; z >= 6; z--) {
+    paintTrailCell(18, z, 17.2);
+  }
+
+  // South spur down to Southeast Camp (18, 17)
+  for (let z = 10; z <= 14; z++) {
+    paintTrailCell(18, z, 16.6);
+    if (cells[idx(17, z)].zone === ZoneCode.Wilderness) cells[idx(17, z)].zone = ZoneCode.Buffer;
+    if (cells[idx(19, z)].zone === ZoneCode.Wilderness) cells[idx(19, z)].zone = ZoneCode.Buffer;
+  }
+
+  // PASS 4: Underground Layer 0 (Y = -12.0m): Natural Cave Entry -> Burrow -> Hoard -> Hall -> Boss Arena
   const carveSubCell = (
     x: number,
     z: number,
@@ -430,12 +723,12 @@ export function generateWorldMatrix(
   };
 
   carveSubCell(7, 15, 3, 0b0010, 1, true); // Cave Entry (E)
-  carveSubCell(8, 15, 3, 0b1010, 0, false); // Cave Tunnel (W+E)
-  carveSubCell(9, 15, 1, 0b1100, 2, false); // Maze Turn + Loot (W+S)
-  carveSubCell(9, 16, 1, 0b0101, 0, false); // Maze Hall (N+S)
+  carveSubCell(8, 15, 3, 0b1010, 0, false); // Burrow Tunnel (W+E)
+  carveSubCell(9, 15, 1, 0b1100, 2, false); // Burrow Turn + Hoard (W+S)
+  carveSubCell(9, 16, 1, 0b0101, 0, false); // Cavern Hall (N+S)
   carveSubCell(9, 17, 2, 0b0001, 3, false); // Boss Arena (N)
 
-  // PASS 5: Foliage Exclusion Mask
+  // PASS 5: Foliage Exclusion Mask (keeps tribal huts, firepit yards, trails & water clean)
   for (let z = 0; z < N; z++) {
     for (let x = 0; x < N; x++) {
       const c = cells[idx(x, z)];
@@ -455,29 +748,63 @@ export function generateWorldMatrix(
 export function resolveCellObjects(
   cell: SurfaceCell,
   preset: MatrixRealmPreset = MATRIX_REALM_PRESETS[0],
+  campLayout: MatrixCampLayout = DEFAULT_CAMP_LAYOUT,
 ): string[] {
   const objs: string[] = [];
   const s = cell.cellSeed >>> 0;
+  const style = unpackStyle(cell.biomeAndStyle);
+  const tribe = getTribeFromFactionCode(style.faction);
+  const slots = getResolvedCampSlots(campLayout);
+
+  // Locate nearest camp slot for accurate scale readout
+  const matchingSlot = slots.find(
+    (sl) => Math.hypot(sl.center.x - cell.x, sl.center.z - cell.z) <= 3.6,
+  );
+  const scaleDef = matchingSlot
+    ? CAMP_SCALE_DEFINITIONS[matchingSlot.scale]
+    : CAMP_SCALE_DEFINITIONS['medium-standard'];
 
   if ((cell.stratum & StratumFlags.HasBridge) !== 0) {
     objs.push(
-      `Bridge_StoneDeck @ Y=${(MATRIX_SEA_LEVEL + 4.0).toFixed(1)}m (Pillars seated to ${cell.elevation.toFixed(1)}m riverbed)`,
+      `Fallen_Log_RiverCrossing @ Y=${(MATRIX_SEA_LEVEL + 1.4).toFixed(1)}m (Zero-tech trunk & boulders seated to ${cell.elevation.toFixed(1)}m riverbed)`,
     );
-  } else if (cell.zone === ZoneCode.CityLot) {
-    const sunken = (cell.stratum & StratumFlags.IsUnderwater) !== 0;
-    const floors = 1 + (s % 3);
-    const glass = sunken ? preset.glassTypes[3] : preset.glassTypes[(s >>> 4) % 3];
-    const decal = sunken ? preset.inscriptions[3] : preset.inscriptions[(s >>> 8) % 3];
-    const prop = sunken ? preset.adornments[3] : preset.adornments[(s >>> 12) % 3];
-    objs.push(`Foundation_Plinth_2m @ Y=${cell.elevation.toFixed(1)}m`);
+  } else if (cell.zone === ZoneCode.CampBossAltar) {
+    const bossName = tribe.bossByScale[scaleDef.id];
     objs.push(
-      `Modular Building (${floors} floors, ${(floors * MATRIX_FLOOR_HEIGHT).toFixed(0)}m tall) · DoorFacing=${FACING_LABELS[cell.facing]}`,
+      `${tribe.campLabel} Hearth @ Y=${cell.elevation.toFixed(1)}m (${scaleDef.label} · ${tribe.name})`,
     );
     objs.push(
-      `Glass=${glass} · Inscription=${decal} · SocketProp=${prop} · Flooded=${sunken ? 'true' : 'false'}`,
+      `Boss Spawn: ${bossName} + ${scaleDef.monsterCount} tribal monsters across ${scaleDef.hutCount} shelters`,
+    );
+    objs.push(
+      `Centerpiece: ${tribe.totemMarks[0]} · ${tribe.campProps[0]} (#F59E0B) · Chieftain Shelter`,
+    );
+  } else if (cell.zone === ZoneCode.CampShack) {
+    const shackType = tribe.shackTypes[s % tribe.shackTypes.length];
+    const mark = tribe.totemMarks[(s >>> 4) % tribe.totemMarks.length];
+    const prop = tribe.campProps[(s >>> 8) % tribe.campProps.length];
+    const leanDeg = ((s >>> 12) % 9) - 4;
+    const heightM = (2.3 + ((s >>> 16) % 9) * 0.1).toFixed(1);
+    const localSquad = scaleDef.id === 'small-simple' ? 2 + (s % 2) : 3 + ((s >>> 20) % 2);
+    objs.push(
+      `Packed_Earth_GroundSkirt_0.4m @ Y=${cell.elevation.toFixed(1)}m (${tribe.name} · Zero tech)`,
+    );
+    objs.push(
+      `Small Crooked Shelter (${scaleDef.shortLabel}): ${shackType} (${heightM}m tall, Lean ${leanDeg >= 0 ? '+' : ''}${leanDeg}°) · Opening=${FACING_LABELS[cell.facing]}`,
+    );
+    objs.push(
+      `Tribal Squad: ${localSquad} ${tribe.id}s · Totem=${mark} · Prop=${prop}`,
+    );
+  } else if (cell.zone === ZoneCode.CampYard) {
+    const prop = tribe.campProps[s % tribe.campProps.length];
+    objs.push(
+      `${tribe.campLabel} Clearing @ Y=${cell.elevation.toFixed(1)}m (${scaleDef.label} · FoliageMask=0.0)`,
+    );
+    objs.push(
+      `Tribal Props: ${prop} · Patrol Waypoint (${scaleDef.monsterCount} monsters + 1 Boss)`,
     );
   } else if (cell.zone === ZoneCode.Road) {
-    objs.push(`Graded_Roadbed @ Y=${cell.elevation.toFixed(1)}m (FoliageMask=0.0)`);
+    objs.push(`Trodden_GameTrail @ Y=${cell.elevation.toFixed(1)}m (FoliageMask=0.0)`);
   } else if (cell.foliageMask > 0.5 && s % 5 === 0) {
     objs.push(
       `${preset.treeLabel} @ (${cell.x * MATRIX_CELL_SIZE}m, ${cell.elevation.toFixed(1)}m, ${cell.z * MATRIX_CELL_SIZE}m)`,
@@ -486,7 +813,7 @@ export function resolveCellObjects(
 
   if ((cell.stratum & StratumFlags.HasEntrance) !== 0) {
     objs.push(
-      `Surface_CaveCryptEntrance @ Y=${cell.elevation.toFixed(1)}m -> Layer 0 (${MATRIX_LAYER0_Y.toFixed(1)}m)`,
+      `Natural_CaveMouth @ Y=${cell.elevation.toFixed(1)}m -> Layer 0 (${MATRIX_LAYER0_Y.toFixed(1)}m)`,
     );
   }
 
@@ -499,9 +826,11 @@ export function resolveCellObjects(
 
   if (objs.length === 0) {
     if ((cell.stratum & StratumFlags.IsUnderwater) !== 0) {
-      objs.push(`Submerged Riverbed / Basin @ Y=${cell.elevation.toFixed(1)}m (Depth ${(cell.waterLevel - cell.elevation).toFixed(1)}m)`);
+      objs.push(
+        `Natural River / Hazard Basin @ Y=${cell.elevation.toFixed(1)}m (Depth ${(cell.waterLevel - cell.elevation).toFixed(1)}m · Zero Sunken Buildings)`,
+      );
     } else if (cell.zone === ZoneCode.Buffer) {
-      objs.push(`Road Clearance Buffer @ Y=${cell.elevation.toFixed(1)}m (No-clip halo)`);
+      objs.push(`Trail Clearance Buffer @ Y=${cell.elevation.toFixed(1)}m (No-clip halo)`);
     } else {
       objs.push(`Open Wilderness Terrain @ Y=${cell.elevation.toFixed(1)}m`);
     }
@@ -514,11 +843,17 @@ export type QuestTier = 'Main Quest' | 'Branch Quest' | 'Hidden Quest';
 
 export interface RealmQuestSite {
   id: string;
+  slotId?: MatrixCampSlotId;
+  tribeId?: TribeId;
+  scaleTier?: CampScaleTier;
   code: string;
   name: string;
   tier: QuestTier;
   plotGrade: 'D' | 'C' | 'B' | 'A';
   rewardPoints: number;
+  monsterCount: number;
+  bossName: string;
+  shackCount: number;
   x: number;
   z: number;
   stratumLabel: string;
@@ -528,258 +863,95 @@ export interface RealmQuestSite {
 }
 
 export function generateRealmQuestSites(
-  worldSeed: number,
+  _worldSeed: number,
   cells: SurfaceCell[],
   preset: MatrixRealmPreset = MATRIX_REALM_PRESETS[0],
+  campLayout: MatrixCampLayout = DEFAULT_CAMP_LAYOUT,
 ): RealmQuestSite[] {
-  // Deterministically select an eligible dry highland wilderness plateau east of the river for the Orc Village
-  const eastDryCandidates = cells.filter(
-    (c) =>
-      c.x >= 16 &&
-      c.x <= 21 &&
-      c.z >= 2 &&
-      c.z <= 11 &&
-      c.zone === ZoneCode.Wilderness &&
-      (c.stratum & StratumFlags.HasSurface) !== 0 &&
-      c.elevation >= MATRIX_SEA_LEVEL + 2.0,
-  );
-  const orcCell =
-    eastDryCandidates.length > 0
-      ? eastDryCandidates[hash32(worldSeed, 101, 1, 0) % eastDryCandidates.length]
-      : cells[5 * MATRIX_GRID_SIZE + 19];
+  const slots = getResolvedCampSlots(campLayout);
+  const bossCaveCell = cells[17 * MATRIX_GRID_SIZE + 9];
 
-  const goblinCell = cells[15 * MATRIX_GRID_SIZE + 7];
-  const wolfBossCell = cells[17 * MATRIX_GRID_SIZE + 9];
-  const shrineCell = cells[16 * MATRIX_GRID_SIZE + 17];
+  const surfaceCampSites: RealmQuestSite[] = slots.map((slot) => {
+    const tribe = TRIBE_DEFINITIONS[slot.tribe];
+    const scale = CAMP_SCALE_DEFINITIONS[slot.scale];
+    const cell = cells[slot.center.z * MATRIX_GRID_SIZE + slot.center.x];
+    const bossName = tribe.bossByScale[slot.scale];
+    const tier: QuestTier =
+      slot.scale === 'big-complex' ? 'Main Quest' : 'Branch Quest';
 
-  const themeMap: Record<
-    string,
-    {
-      campO: { name: string; objective: string; modules: string[]; clearEffect: string };
-      campG: { name: string; objective: string; modules: string[]; clearEffect: string };
-      bossW: { name: string; objective: string; modules: string[]; clearEffect: string };
-      hiddenH: { name: string; objective: string; modules: string[]; clearEffect: string };
-    }
-  > = {
-    'zombie-megacity': {
-      campO: {
-        name: 'Quarantine Hospital Ward',
-        objective: 'Clear the infected hospital triage ward and restore backup generator power.',
-        modules: ['Triage_BarricadeGate', 'Concrete_Ward_Ring', 'Generator_RoofUnit', 'Emergency_Beacon', 'SafeRoom_Airlock'],
-        clearEffect: 'Silences red hazard sirens, lowers acoustic horde escalation by 30%, and unlocks a Safe Room revive terminal.',
-      },
-      campG: {
-        name: 'Subway Raider Den',
-        objective: 'Breach the subterranean metro tunnel bunker and recover CDC Keycard Delta.',
-        modules: ['Metro_Stair_Entrance', 'Spike_Barricade_Tunnel', 'Armory_Supply_Vault', 'Utility_Vent_Loop'],
-        clearEffect: 'Disables Bio-Lab Zero laser locks and drops a Radio Log pinpointing the Flooded CDC Antidote Vault.',
-      },
-      bossW: {
-        name: 'Bio-Lab Zero Lair',
-        objective: 'Eliminate the Tyrant Bio-Behemoth guarding the Quarantine Megacity Vaccine Core.',
-        modules: ['BlastDoor_Portal', 'Decontam_Corridor', 'Cryo_Boss_Chamber', 'Service_Catwalk_Loop'],
-        clearEffect: 'Completes Main Mandate, stops acid rain horde waves, and opens the Rooftop Chopper Extraction Zone (2.0× Pts).',
-      },
-      hiddenH: {
-        name: 'CDC Antidote Vault',
-        objective: 'Extract the sealed Strain-0 Vaccine Case from the flooded lower subway vault.',
-        modules: ['Flooded_Metro_Arch', 'Hazard_Strobe_Pylons', 'Sealed_Cryo_Vault', 'Emergency_Air_Vent'],
-        clearEffect: 'Awards 1× Bound T6 Mutation Card Shard and 1× A-Rank Branch Plot Credential.',
-      },
-    },
-    'cyberpunk-spire': {
-      campO: {
-        name: 'Syndicate Street Market',
-        objective: 'Dismantle the Syndicate turret nest and jack into the local district relay node.',
-        modules: ['Neon_Gate_Arch', 'Modular_Stall_Ring', 'Overwatch_DroneTower', 'Holo_Relay_Altar', 'Ripperdoc_Booth'],
-        clearEffect: 'Jams district Corp patrol drones, disables East Skybridge sniper turrets, and unlocks a Field Cyber-Deck respawn.',
-      },
-      campG: {
-        name: 'Sub-Grid Server Den',
-        objective: 'Infiltrate the cooling-tunnel server farm and steal the Black-ICE Decryption Key.',
-        modules: ['VentShaft_Entrance', 'Laser_Grid_Corridor', 'DataCore_Rack_Vault', 'Maintenance_Chute_Loop'],
-        clearEffect: 'Strips 35% of the Chrome Valkyrie shield barrier and reveals the Hidden Black-ICE Rogue Shrine.',
-      },
-      bossW: {
-        name: 'Corp Core Vault',
-        objective: 'Defeat the Chrome Valkyrie Mech-Enforcer inside the Neon Kowloon Core Vault.',
-        modules: ['Reinforced_Airlock', 'Server_Bridge_Passage', 'Mainframe_Boss_Arena', 'Upper_Gantry_Shortcut'],
-        clearEffect: 'Completes Main Mandate, drops citywide Corp lockdown, and activates the Sky-Helipad Extraction Beacon (2.0× Pts).',
-      },
-      hiddenH: {
-        name: 'Black-ICE Rogue Shrine',
-        objective: 'Stabilize the rogue AI core submerged in the Undergrid cooling cistern before trace completes.',
-        modules: ['Submerged_Conduit_Arch', 'Cyan_Data_Pylons', 'Rogue_AI_Monolith', 'Coolant_Bubble_Vent'],
-        clearEffect: 'Awards 1× Bound T6 Cyber-Frame Card Shard and 1× A-Rank Branch Plot Credential.',
-      },
-    },
-    'xianxia-sect': {
-      campO: {
-        name: 'Outer Alchemy Pavilion',
-        objective: 'Purge rogue demon cultivators occupying the Outer Sect Alchemy Pavilion.',
-        modules: ['Jade_Torii_Gate', 'Courtyard_Wall_Ring', 'Bell_Watchtower ×2', 'Alchemy_Cauldron_Altar', 'Elder_Hall'],
-        clearEffect: 'Restores Spirit Qi barrier, disables mountain-pass ambushes, and unlocks a Meditation Revive Formation.',
-      },
-      campG: {
-        name: 'Demon-Beast Spirit Cave',
-        objective: 'Clear the subterranean spirit-stone grotto and claim the Sword-Array Talisman.',
-        modules: ['Cliff_Formation_Arch', 'Qi_Trap_Tunnel', 'SpiritStone_Vault', 'Jade_Chimney_Loop'],
-        clearEffect: 'Weakens the Sword Sovereign tribulation shield by 35% and uncovers the Hidden Immortal Dao Stele.',
-      },
-      bossW: {
-        name: 'Sword-Tomb Sanctum',
-        objective: 'Overcome the Fallen Nascent-Soul Sword Sovereign at the Nine-Heavens Core Rift.',
-        modules: ['Sword_Gate_Portal', 'Floating_Stone_Bridge', 'Tribulation_Boss_Arena', 'Cloud_Ledge_Shortcut'],
-        clearEffect: 'Completes Main Mandate, calms Heavenly Tribulation lightning, and opens the Astral Extraction Gate (2.0× Pts).',
-      },
-      hiddenH: {
-        name: 'Immortal Dao Stele',
-        objective: 'Comprehend the submerged Sword Dao Stele inside the SpiritVein Basin before eclipse.',
-        modules: ['Sunken_Jade_Arch', 'Spirit_Lantern_Pylons', 'Immortal_Dao_Monolith', 'Qi_Current_Vent'],
-        clearEffect: 'Awards 1× Bound T6 Sword-Immortal Card Shard and 1× A-Rank Branch Plot Credential.',
-      },
-    },
-    'eldritch-harbor': {
-      campO: {
-        name: 'Plague-Doctor Asylum',
-        objective: 'Cleanse the cultist ward and relight the Consecrated Gaslamp Brazier.',
-        modules: ['WroughtIron_Gate', 'Brick_Asylum_Wall', 'Bell_Cupola_Tower ×2', 'Consecrated_Brazier', 'Warden_Chapel'],
-        clearEffect: 'Halts Sanity (SAN) drain along East Wharf road, disperses cult patrols, and unlocks a Sanctuary Lantern.',
-      },
-      campG: {
-        name: 'Smuggler Canal Catacomb',
-        objective: 'Descend the wharf canal tunnel and seize the Silver Star-Seal Lantern.',
-        modules: ['Canal_Grate_Entrance', 'Whisper_Corridor', 'Smuggler_Relic_Vault', 'Well_Shaft_Loop'],
-        clearEffect: 'Strips 35% of the Drowned Choir Herald madness aura and reveals the Hidden Sunken Star-Altar.',
-      },
-      bossW: {
-        name: 'Drowned Choir Cavern',
-        objective: 'Silence The Drowned Choir Herald beneath Backlund Eldritch Harbor.',
-        modules: ['Barnacle_Crypt_Mouth', 'Tidal_Bone_Passage', 'Choir_Boss_Sanctum', 'Choir_Loft_Shortcut'],
-        clearEffect: 'Completes Main Mandate, lifts Blood Moon fog, and opens the Lighthouse Extraction Portal (2.0× Pts).',
-      },
-      hiddenH: {
-        name: 'Sunken Star-Altar',
-        objective: 'Purify the submerged eldritch star-altar inside the Drowned Cathedral without hitting 0 SAN.',
-        modules: ['Flooded_Gothic_Arch', 'Spectral_Gaslamp_Pylons', 'Star_Anomaly_Altar', 'Abyssal_Bubble_Vent'],
-        clearEffect: 'Awards 1× Bound T6 Eldritch-Seer Card Shard and 1× A-Rank Branch Plot Credential.',
-      },
-    },
+    return {
+      id: `quest-camp-${slot.slotId}`,
+      slotId: slot.slotId,
+      tribeId: slot.tribe,
+      scaleTier: slot.scale,
+      code: tribe.mapCode,
+      name: `${tribe.campLabel} (${scale.label})`,
+      tier,
+      plotGrade: scale.plotGrade,
+      rewardPoints: scale.rewardPoints,
+      monsterCount: scale.monsterCount,
+      bossName,
+      shackCount: scale.hutCount,
+      x: slot.center.x,
+      z: slot.center.z,
+      stratumLabel: `${slot.regionLabel} (${cell.elevation.toFixed(1)}m) · ${scale.hutCount} Crooked Shelters`,
+      objective: `Clear ${scale.monsterCount} ${tribe.name} warriors across ${scale.hutCount} zero-tech shelters (${scale.label}) and defeat the ${bossName}.`,
+      jigsawModules: [
+        `${tribe.shackTypes[0]} ×${Math.ceil(scale.hutCount / 2)}`,
+        `${tribe.shackTypes[1]} ×${Math.floor(scale.hutCount / 2)}`,
+        `${tribe.totemMarks[0]} (Center Hearth)`,
+        `${tribe.campProps[0]} & ${tribe.campProps[1]}`,
+        ...(slot.scale === 'big-complex' ? ['Outer_Sentry_Ring ×4', 'Lieutenant_Hearth ×2'] : []),
+      ],
+      clearEffect: tribe.clearEffect,
+    };
+  });
+
+  const cavernBossSite: RealmQuestSite = {
+    id: 'quest-boss-cavern',
+    code: 'W',
+    name: 'Deep Boss Alcove Cavern',
+    tier: 'Hidden Quest',
+    plotGrade: 'B',
+    rewardPoints: 1500,
+    monsterCount: 22,
+    bossName: `${preset.label} Apex Boss`,
+    shackCount: 0,
+    x: bossCaveCell.x,
+    z: bossCaveCell.z,
+    stratumLabel: `SubLayer0 Boss Lair (${MATRIX_LAYER0_Y.toFixed(0)}m)`,
+    objective: `Fight through 22 subterranean guardians and defeat the ${preset.label} Apex Boss inside the dark rocky alcove.`,
+    jigsawModules: [
+      'Jagged_Cavern_Mouth',
+      'Shadow_Rock_Passage',
+      'Dark_LocalVolume_BossArena',
+      'High_Ledge_Shortcut',
+    ],
+    clearEffect:
+      'Completes the Realm Hunt mandate, calms night storm intensity, and opens the Core Extraction Portal (2.0× Pts).',
   };
 
-  const t = themeMap[preset.id];
+  return [...surfaceCampSites, cavernBossSite];
+}
 
-  return [
-    {
-      id: 'quest-orc-village',
-      code: 'O',
-      name: t ? t.campO.name : 'Orc Village',
-      tier: 'Branch Quest',
-      plotGrade: 'C',
-      rewardPoints: 800,
-      x: orcCell.x,
-      z: orcCell.z,
-      stratumLabel: `Surface Plateau (${orcCell.elevation.toFixed(1)}m)`,
-      objective: t
-        ? t.campO.objective
-        : 'Shatter the War-Totem Altar and clear the Orc Chieftain garrison.',
-      jigsawModules: t
-        ? t.campO.modules
-        : [
-            'Gate_TuskArch (Road-Facing)',
-            'Palisade_Wall_Ring',
-            'Orc_Watchtower ×2',
-            'War_Totem_Altar',
-            'Chieftain_Longhouse',
-          ],
-      clearEffect: t
-        ? t.campO.clearEffect
-        : 'Extinguishes black smoke beacon, disables East Road ambush patrols, and unlocks a Field Campfire revive altar.',
-    },
-    {
-      id: 'quest-goblin-den',
-      code: 'G',
-      name: t ? t.campG.name : 'Goblin Den',
-      tier: 'Branch Quest',
-      plotGrade: 'D',
-      rewardPoints: 500,
-      x: goblinCell.x,
-      z: goblinCell.z,
-      stratumLabel: `Surface -> SubLayer0 (${MATRIX_LAYER0_Y.toFixed(0)}m)`,
-      objective: t
-        ? t.campG.objective
-        : 'Raid the subterranean burrow vault and recover the Runic Ward Key.',
-      jigsawModules: t
-        ? t.campG.modules
-        : [
-            'Burrow_Entrance_Arch',
-            'Trap_Corridor_Spike',
-            'Stolen_Relic_Vault',
-            'Escape_Chimney_Loop',
-          ],
-      clearEffect: t
-        ? t.campG.clearEffect
-        : 'Strips 35% of the Azure Wolf Alpha frost barrier and drops a Clue Tablet revealing the Hidden Sunken Shrine.',
-    },
-    {
-      id: 'quest-azure-wolf-cave',
-      code: 'W',
-      name: t ? t.bossW.name : 'Azure Wolf Cave',
-      tier: 'Main Quest',
-      plotGrade: 'B',
-      rewardPoints: 1500,
-      x: wolfBossCell.x,
-      z: wolfBossCell.z,
-      stratumLabel: `SubLayer0 Boss Lair (${MATRIX_LAYER0_Y.toFixed(0)}m)`,
-      objective: t
-        ? t.bossW.objective
-        : `Purge the Azure Wolf Alpha guarding the ${preset.label} Core Rift.`,
-      jigsawModules: t
-        ? t.bossW.modules
-        : [
-            'Jagged_Cavern_Mouth',
-            'Frost_Claw_Passage',
-            'Alpha_Boss_Chamber',
-            'High_Ledge_Shortcut',
-          ],
-      clearEffect: t
-        ? t.bossW.clearEffect
-        : 'Completes Main Mandate, clears storm weather, and opens the Core Extraction Portal (2.0× Reward Multiplier).',
-    },
-    {
-      id: 'quest-sunken-shrine',
-      code: 'H',
-      name: t ? t.hiddenH.name : `${preset.sunkenCityName} Shrine`,
-      tier: 'Hidden Quest',
-      plotGrade: 'A',
-      rewardPoints: 2200,
-      x: shrineCell.x,
-      z: shrineCell.z,
-      stratumLabel: `Underwater Basin (${shrineCell.elevation.toFixed(1)}m)`,
-      objective: t
-        ? t.hiddenH.objective
-        : 'Purify the submerged anomaly altar before the Blood Moon collapse timer.',
-      jigsawModules: t
-        ? t.hiddenH.modules
-        : [
-            'Flooded_Sanctuary_Arch',
-            'Kelp_Lantern_Pylons',
-            'Runic_Anomaly_Altar',
-            'Bubble_Column_Vent',
-          ],
-      clearEffect: t
-        ? t.hiddenH.clearEffect
-        : 'Awards 1× Bound Transformation Card Shard (T6) and 1× A-Rank Branch Plot Credential.',
-    },
-  ];
+export interface ActiveBiomeExportPayload {
+  biomeId: string;
+  name: string;
+  biomeRegion: string;
+  fogColorHex: string;
+  modifiers: Record<string, number | boolean>;
 }
 
 export function buildWorldConfigJson(
   worldSeed: number,
   preset: MatrixRealmPreset,
+  activeBiome?: ActiveBiomeExportPayload,
+  campLayout: MatrixCampLayout = DEFAULT_CAMP_LAYOUT,
 ): string {
-  const cells = generateWorldMatrix(worldSeed, preset);
-  const missionSites = generateRealmQuestSites(worldSeed, cells, preset);
+  const cells = generateWorldMatrix(worldSeed, preset, campLayout);
+  const missionSites = generateRealmQuestSites(worldSeed, cells, preset, campLayout);
+  const slots = getResolvedCampSlots(campLayout);
+
   const config = {
     realmId: preset.id,
     realmName: preset.label,
@@ -792,37 +964,82 @@ export function buildWorldConfigJson(
     gravityScale: preset.gravityScale,
     terrain: {
       continentScale: 0.0006,
-      plateauFlattenStrength: 0.75,
+      plateauFlattenStrength: 0.55,
       ridgeWeight: 0.55,
       riverCount: 6,
     },
-    cities: {
-      dryAnchor: preset.dryCityName,
-      sunkenAnchor: preset.sunkenCityName,
-      minSpacingMeters: 700.0,
-      flatRadiusMeters: 120.0,
-      blendRadiusMeters: 60.0,
+    tribalCamps: {
+      citiesAbandoned: true,
+      sunkenCitiesEnabled: false,
+      dryCityLotsEnabled: false,
+      techLevel: 'zero_technology_prehistoric_and_woodland_tribal',
+      supportedTribes: TRIBE_LIST.map((id) => ({
+        id,
+        name: TRIBE_DEFINITIONS[id].name,
+        campLabel: TRIBE_DEFINITIONS[id].campLabel,
+        techProfile: TRIBE_DEFINITIONS[id].techProfile,
+      })),
+      supportedScales: CAMP_SCALE_LIST.map((id) => ({
+        id,
+        label: CAMP_SCALE_DEFINITIONS[id].label,
+        huts: CAMP_SCALE_DEFINITIONS[id].hutCount,
+        monsters: CAMP_SCALE_DEFINITIONS[id].monsterCount,
+        lieutenants: CAMP_SCALE_DEFINITIONS[id].lieutenantCount,
+      })),
+      activeCamps: slots.map((slot) => {
+        const tribe = TRIBE_DEFINITIONS[slot.tribe];
+        const scale = CAMP_SCALE_DEFINITIONS[slot.scale];
+        return {
+          slot: slot.slotId,
+          region: slot.regionLabel,
+          tribe: tribe.id,
+          tribeName: tribe.name,
+          scale: scale.id,
+          scaleLabel: scale.label,
+          boss: tribe.bossByScale[slot.scale],
+          monsterCount: scale.monsterCount,
+          crookedHuts: scale.hutCount,
+          gridCoord: [slot.center.x, slot.center.z],
+          hutPrefabs: tribe.shackTypes,
+        };
+      }),
     },
     roads: {
-      widthMeters: 10.0,
-      shoulderBlendMeters: 12.0,
-      slopePenalty: 60.0,
-      bridgeMinClearanceMeters: 4.0,
+      style: 'trodden_game_trail_and_fallen_logs',
+      widthMeters: 3.5,
+      shoulderBlendMeters: 5.0,
+      slopePenalty: 45.0,
     },
     biomes: {
-      forestDensity: 0.7,
+      forestDensity:
+        activeBiome && typeof activeBiome.modifiers.canopyDensity === 'number'
+          ? activeBiome.modifiers.canopyDensity
+          : 0.7,
       maxTreeSlopeDeg: 25.0,
       weatheringPreset: preset.weatheringPreset,
-      glassPresets: preset.glassTypes,
-      inscriptionSet: preset.inscriptions,
-      socketAdornments: preset.adornments,
+      ...(activeBiome
+        ? {
+            activeHazardBasin: {
+              id: activeBiome.biomeId,
+              name: activeBiome.name,
+              region: activeBiome.biomeRegion,
+              fogColorHex: activeBiome.fogColorHex,
+              environmentalModifiers: activeBiome.modifiers,
+            },
+          }
+        : {}),
     },
     missionGraph: missionSites.map((s) => ({
       id: s.id,
       name: s.name,
+      tribe: s.tribeId ?? 'cavern',
+      scale: s.scaleTier ?? 'boss-alcove',
       tier: s.tier,
       plotGrade: s.plotGrade,
       rewardPoints: s.rewardPoints,
+      monsterCount: s.monsterCount,
+      bossName: s.bossName,
+      crookedHuts: s.shackCount,
       gridCoord: [s.x, s.z],
       jigsawModules: s.jigsawModules,
       clearEffect: s.clearEffect,
